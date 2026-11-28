@@ -1110,7 +1110,7 @@ bool pet_app_new_egg(void)
 static pet_exchange_step_t s_xchg_step;
 static uint32_t s_xchg_code;
 static uint32_t s_xchg_since_ms;
-static char s_xchg_result[96];
+static char s_xchg_result[128];
 static char s_xchg_name[PET_NAME_MAX];
 
 /* Waiting or under way: the screen stays lit, and the page is not left for being idle. */
@@ -1165,7 +1165,7 @@ static void exchange_watch(void)
     if (s_xchg_step == PET_EXCHANGE_WAITING && lv_tick_elaps(s_xchg_since_ms) > EXCHANGE_WAIT_MS) {
         s_hal->exchange(0);
         s_xchg_step = PET_EXCHANGE_ENDED;
-        snprintf(s_xchg_result, sizeof(s_xchg_result), "Nobody called. Nothing has changed.");
+        snprintf(s_xchg_result, sizeof(s_xchg_result), "The other device did not call in three minutes. Nothing has changed.");
         if (pet_pages_current() == PAGE_MOVE) {
             pet_pages_open(PAGE_MOVE);
         }
@@ -1186,22 +1186,22 @@ void pet_app_exchange_told(pet_exchange_step_t step, uint32_t code, const pet_li
         switch (pet_link_state(link)) {
         case PET_LINK_DONE:
             if (link->pet_sent) {
-                snprintf(s_xchg_result, sizeof(s_xchg_result), "%s has moved. This pasture is empty.", who);
+                snprintf(s_xchg_result, sizeof(s_xchg_result), "%s has moved to the other device. This pasture is empty.", who);
             } else if (link->pet_received) {
                 snprintf(s_xchg_result, sizeof(s_xchg_result), "%s has arrived.",
                          s_pet.name[0] ? s_pet.name : "A pet");
             } else if (link->copy_dropped) {
-                say = "It had already arrived over there. The pet is there, once.";
+                say = "The other device already had this pet from an earlier try. It lives there now.";
             } else {
-                say = link->joined ? "The farms are level." : "Nothing needed doing.";
+                say = link->joined ? "The farm and badges now match on both." : "The farm and badges already matched.";
             }
             break;
         case PET_LINK_LOST:        say = "The link dropped before the end. Nothing is lost: try again."; break;
-        case PET_LINK_NEWER:       say = "The other device is newer. Update this one first."; break;
-        case PET_LINK_OLDER:       say = "The other device is older. Update that one first."; break;
-        case PET_LINK_WRONG_REALM: say = "One of the two is a test build. They do not trade."; break;
+        case PET_LINK_NEWER:       say = "The other device has a newer version. Update this one first."; break;
+        case PET_LINK_OLDER:       say = "The other device has an older version. Update that one first."; break;
+        case PET_LINK_WRONG_REALM: say = "One of the two is a test build. A test build and a real one never share."; break;
         case PET_LINK_NO_PET:      say = "No pet lives here to send."; break;
-        case PET_LINK_BOTH_GIVE:   say = "Both offered a pet. One at a time."; break;
+        case PET_LINK_BOTH_GIVE:   say = "Both tried to send a pet. Send from one only."; break;
         case PET_LINK_OCCUPIED:    say = "A hatched pet lives where this one was going. Move or retire it first."; break;
         case PET_LINK_REFUSED:     say = "The other device would not take it. Nothing has changed."; break;
         default:                   say = "That was not a Baandwidth Farms exchange."; break;

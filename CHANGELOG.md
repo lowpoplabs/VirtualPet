@@ -35,6 +35,13 @@ firmware without first moving the pet somewhere else.
 - **Prism, Grazer or Hunter, and the three food-dex badges leave towers out,** so they
   are judged the same on every device.
 - The hidden preview of every animal has one more.
+- **"Move or visit" is reworded** so that it can be followed without knowing how it
+  works. The watch now names the phone's buttons ("Move or visit", then "Call the other
+  device") and says it waits three minutes. The button to receive a pet says so: "Visit
+  or receive a pet" over an unhatched egg, "Wait for a pet" on an empty pasture, and
+  plain "Visit" otherwise. The messages at the end say "the farm and badges now match"
+  where they said the farms were level. The manual has a set of steps for each of a
+  visit, watch to phone, and phone to watch.
 
 ### For developers
 - `hearing_tower()` and `heard_tower_t` take a tower in; `food_classify_tower()` holds

@@ -898,7 +898,7 @@ static void build_info(void)
     if (pet_app_can_exchange()) {
         gap(body, 4);
         button(body, s_body_w, 44, "Move or visit", move_open_cb, NULL);
-        para(body, "Move this pet to another of your devices, or bring the farms on two of them level.",
+        para(body, "Send this pet to your phone, receive one, or share the farm and badges.",
              COLOR_DIM);
     }
 }
@@ -1157,22 +1157,22 @@ static void build_move(void)
 
     switch (pet_app_exchange_step(&code)) {
     case PET_EXCHANGE_WAITING:
-        para(body, "Waiting for the other device.", COLOR_ACCENT);
-        para(body, "On the phone, open the exchange and choose this watch. Keep the two close together.",
-             COLOR_TEXT);
-        para(body, "Swipe right to stop waiting.", COLOR_DIM);
+        para(body, "Waiting for the phone.", COLOR_ACCENT);
+        para(body, "On the phone, open the pet's card, tap \"Move or visit\", then \"Call the other "
+                   "device\". Keep the two close.", COLOR_TEXT);
+        para(body, "The watch waits three minutes. Swipe right to stop.", COLOR_DIM);
         return;
     case PET_EXCHANGE_CODE:
-        para(body, "Type this code on the other device:", COLOR_TEXT);
+        para(body, "The phone asks to pair. Type this code on it:", COLOR_TEXT);
         gap(body, 8);
         snprintf(buf, sizeof(buf), "%03lu %03lu", (unsigned long)(code / 1000), (unsigned long)(code % 1000));
         lv_obj_set_style_text_font(para(body, buf, COLOR_ACCENT), &lv_font_montserrat_28, 0);
         gap(body, 8);
-        para(body, "It proves the other device is in your hand. If you did not start this, swipe right.",
+        para(body, "The code proves the phone is in your hand. If you did not start this, swipe right.",
              COLOR_DIM);
         return;
     case PET_EXCHANGE_MOVING:
-        para(body, "Under way. Keep the two close together.", COLOR_ACCENT);
+        para(body, "Under way. Keep the two close.", COLOR_ACCENT);
         return;
     case PET_EXCHANGE_ENDED:
         para(body, pet_app_exchange_result(), COLOR_ACCENT);
@@ -1186,25 +1186,31 @@ static void build_move(void)
 
     if (pet->away) {
         para(body, "The pasture is empty.", COLOR_ACCENT);
-        para(body, "To bring a pet here, send it from the other device while this watch waits. The same "
-                   "meeting brings the two farms level.", COLOR_TEXT);
+        para(body, "To bring the pet back, tap below, then send it from the phone. The farm and badges "
+                   "are shared at the same time.", COLOR_TEXT);
         gap(body, 6);
-        button(body, s_body_w, 44, "Wait for the other device", move_visit_cb, NULL);
+        button(body, s_body_w, 44, "Wait for a pet", move_visit_cb, NULL);
         gap(body, 12);
-        para(body, "Or start afresh here with an egg of the first generation.", COLOR_TEXT);
+        para(body, "Or start afresh with a first-generation egg. The pet that left can come back only "
+                   "until that egg hatches.", COLOR_TEXT);
         hold_button(body, "Hold for a new egg", COLOR_ACCENT, move_egg);
         return;
     }
-    para(body, "A pet lives on one device at a time. The farm and badges are the same on all of them "
-               "once they have met.", COLOR_TEXT);
+    para(body, "A pet lives on one device at a time. A visit shares the farm and badges, and the pet "
+               "stays.", COLOR_TEXT);
     gap(body, 6);
-    button(body, s_body_w, 44, "Visit: farms level", move_visit_cb, NULL);
-    para(body, "The pet stays here. Use this to receive a pet too, if this one is an unhatched egg.", COLOR_DIM);
+    /* Only an unhatched egg gives way to a pet that is sent here, so only then is receiving offered. */
+    if (pet->stage == STAGE_EGG) {
+        button(body, s_body_w, 44, "Visit or receive a pet", move_visit_cb, NULL);
+        para(body, "Shares the farm and badges. A pet sent from the phone takes this egg's place.", COLOR_DIM);
+    } else {
+        button(body, s_body_w, 44, "Visit", move_visit_cb, NULL);
+        para(body, "Shares the farm and badges with the phone. The pet stays here.", COLOR_DIM);
+    }
     gap(body, 12);
     snprintf(buf, sizeof(buf), "Hold to send %s", pet->name[0] ? pet->name : "the pet");
     hold_button(body, buf, COLOR_WARN, move_give);
-    para(body, "It leaves when the other device has it safe, and this pasture is then empty. The other "
-               "device does the calling: this watch only waits.", COLOR_DIM);
+    para(body, "It leaves once the phone has it safe, and this pasture is then empty.", COLOR_DIM);
 }
 
 /* For an empty pasture, the pages that are all about the pet. */
