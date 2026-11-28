@@ -45,6 +45,22 @@ typedef struct {
     ble_sighting_t what;
 } heard_device_t;
 
+/*
+ * One mobile phone tower heard, for a platform that can hear them. Give a
+ * scan's towers with the one in use first: a neighbour often gives only a
+ * short number that towers a few towns apart share, so it is known as
+ * "that number, as heard beside this tower in use".
+ */
+typedef struct {
+    const uint8_t *id;      /* whatever tells it from other towers, as bytes of any length; not kept */
+    size_t id_len;
+    uint8_t kind;           /* its generation: 2, 3, 4 or 5; 0 = not known */
+    int rssi;               /* dBm */
+    bool in_use;            /* the tower the device is using, as against a neighbour */
+    uint32_t band;          /* band number, as its generation counts them; 0 = not known */
+    uint32_t mhz;           /* the frequency it sends on, where that is known and the band is not; else 0 */
+} heard_tower_t;
+
 /* Something to eat, or to log. */
 typedef struct {
     food_type_t type;
@@ -55,7 +71,8 @@ typedef struct {
     /*
      * How it was classified. No address, no name. For a device it is filled
      * in here (company id, appearance, services); for a network it is left
-     * empty for the platform, which knows the channel and the like.
+     * empty for the platform, which knows the channel and the like. For a
+     * tower it is its generation, its band, and "use" or "near".
      */
     char detail[48];
 } food_event_t;
@@ -73,6 +90,9 @@ typedef struct {
     int wifi_same;   /* of those, how many were in one of the last few scans; filled in by the listener */
     int ble_seen;    /* different devices heard */
     int ble_new;
+    int tower_seen;  /* towers heard */
+    int tower_new;   /* of those, eaten */
+    bool tower_changed; /* the tower in use is not the one it was at the last scan that had one */
 } hearing_cycle_t;
 
 /* Different devices counted in one cycle; past this they are still counted, perhaps twice. */
@@ -87,6 +107,7 @@ typedef struct {
     hearing_cycle_t cycle;
     pet_scan_t scan;
     uint32_t tally[HEARING_DEVICES_MAX];
+    uint32_t tower_in_use;  /* a scramble of the tower last in use; 0 = none yet. In memory only */
 } pet_hearing_t;
 
 /*
@@ -114,6 +135,14 @@ heard_t hearing_network(pet_hearing_t *h, const heard_network_t *n, uint32_t now
 
 /* One device. True when it is a meal, in ev. The same device may be given many times. */
 bool hearing_device(pet_hearing_t *h, const heard_device_t *d, uint32_t now_s, food_event_t *ev);
+
+/*
+ * One tower. HEARD_EATEN when it is a meal, in ev; otherwise HEARD_OLD.
+ * A tower is eaten once a day like everything else. Its identity goes
+ * only into the scrambled in-memory list that says so: it is never kept,
+ * never put in ev, and plays no part in places.
+ */
+heard_t hearing_tower(pet_hearing_t *h, const heard_tower_t *t, uint32_t now_s, food_event_t *ev);
 
 /*
  * Ends the cycle. Returns its counts and, in *scan, the surroundings for

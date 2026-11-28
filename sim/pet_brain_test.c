@@ -131,6 +131,29 @@ int main(void)
         CHECK(ride(&r, true, 2, 2), "riding once more");
         CHECK(!ride(&r, false, 0, 0), "put down, it is not riding");
 
+        /* Towers: a change of the one in use keeps a ride going along an empty road, and starts none. */
+        r = (pet_ride_t){0};
+        for (int k = 0; k < 12; k++) {
+            pet_ride_tower(&r);
+            CHECK(!ride(&r, true, 0, 0) && !pet_ride_passing(&r), "towers changing by themselves are not a ride");
+        }
+        for (int k = 0; k < 3; k++) {
+            ride(&r, true, 2, 2);
+        }
+        for (int k = 0; k < 12; k++) {
+            if (k % 3 == 0) {
+                pet_ride_tower(&r);
+            }
+            CHECK(ride(&r, true, 0, 0), "a long empty road, with another tower every few scans, is still the ride");
+        }
+        bool ended = false;
+        for (int k = 0; k < 6; k++) {
+            ended = !ride(&r, true, 0, 0);
+        }
+        CHECK(ended, "with no more towers changing it ends as before");
+        pet_ride_tower(&r);
+        CHECK(!ride(&r, false, 0, 0) && r.tower == 0, "and lying still is lying still, towers or not");
+
         r = (pet_ride_t){0};
         for (int k = 0; k < 3; k++) {
             ride(&r, true, 2, 2);

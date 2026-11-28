@@ -223,7 +223,7 @@ int main(int argc, char **argv)
     printf("\nWi-Fi %.1f vs Bluetooth %.1f\n", wifi, ble);
 
     static const char *const group_names[GROUP_COUNT] = {
-        "networks", "open and hotspots", "music", "cars", "phones and watches", "other",
+        "networks", "open and hotspots", "music", "cars", "phones and watches", "other", "towers",
     };
     float g[GROUP_COUNT], time_done, meals_done;
     pet_group_points(&pet, g);

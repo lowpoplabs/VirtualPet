@@ -169,6 +169,13 @@ int main(void)
     CHECK(pet_app_set_favourite(4) && pet->favourite == 4, "a favourite can be chosen");
     CHECK(!strcmp(line(PET_LINE_FAVOURITE), "Favourite: cars"), "and is named");
     CHECK(!pet_app_set_favourite(PET_FAVOURITE_MAX + 1) && pet->favourite == 4, "one that does not exist is refused");
+    CHECK(!pet_hears_towers() && !pet_app_set_favourite(PET_FAVOURITE_TOWERS) && pet_favourite_next(pet) == 5,
+          "towers are not offered where none are heard");
+    pet_hears_towers_set(true);
+    CHECK(pet_app_set_favourite(PET_FAVOURITE_TOWERS) && !strcmp(line(PET_LINE_FAVOURITE), "Favourite: towers") &&
+          pet_favourite_next(pet) == 0, "where they are heard, towers come last, and then none");
+    pet_hears_towers_set(false);
+    CHECK(pet_app_set_favourite(4), "and back");
 
     /* Settings. */
     CHECK(pet_app_setting_shown(SET_SOUND) && pet_app_setting_shown(SET_PAUSE), "ordinary settings are shown");
@@ -202,15 +209,15 @@ int main(void)
     CHECK(!set->dev_log && !pet_app_preview(), "no preview while Dev log is off");
     pet_app_setting_step(SET_DEV_LOG, 1);
     CHECK(set->dev_log && pet_app_preview(), "with it on, the preview starts");
-    CHECK(!strcmp(s_last[PET_NOTICE_NEWS], "preview 1 of 11: egg"), "and says which form is showing");
+    CHECK(!strcmp(s_last[PET_NOTICE_NEWS], "preview 1 of 12: egg"), "and says which form is showing");
     lv_obj_t *pet_root = lv_obj_get_child(lv_obj_get_child(scr, 0), 0);
     int meals = (int)pet->meals;
-    for (int i = 2; i <= 11; i++) {
+    for (int i = 2; i <= 12; i++) {
         run_ms(1600);
         lv_obj_send_event(pet_root, LV_EVENT_CLICKED, NULL);
         pet_root = lv_obj_get_child(lv_obj_get_child(scr, 0), 0);   /* each form is drawn afresh */
     }
-    CHECK(!strcmp(s_last[PET_NOTICE_NEWS], "preview 11 of 11: Prism"), "a tap moves to the next, to the last");
+    CHECK(!strcmp(s_last[PET_NOTICE_NEWS], "preview 12 of 12: Lookout"), "a tap moves to the next, to the last");
     run_ms(1600);
     lv_obj_send_event(pet_root, LV_EVENT_CLICKED, NULL);
     CHECK(!strcmp(s_last[PET_NOTICE_NEWS], "preview over"), "one more tap ends it");

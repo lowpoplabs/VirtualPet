@@ -23,12 +23,14 @@ static const struct {
     [BADGE_MEALS_1000]    = {"Bottomless", "1,000 meals"},
     [BADGE_ALL_WIFI]      = {"Wi-Fi gourmet", "taste every Wi-Fi food"},
     [BADGE_ALL_BLUETOOTH] = {"Bluetooth gourmet", "taste every Bluetooth food"},
-    [BADGE_FULL_DEX]      = {"Tried everything", "fill the food-dex"},
+    [BADGE_FULL_DEX]      = {"Tried everything", "taste every Wi-Fi and Bluetooth food"},
     [BADGE_RETIRED]       = {"Happy retirement", "raise a pet to retirement"},
     [BADGE_PRISM]         = {"Prism", "raise a pet into a Prism"},
     [BADGE_ALL_FORMS]     = {"Full house", "retire each of the six adult forms"},
     [BADGE_GEN_5]         = {"Dynasty", "reach the fifth generation"},
     [BADGE_MOVED]         = {"Moving day", "move a pet to another device"},
+    [BADGE_FIRST_TOWER]   = {"Signal bars", "eat a phone tower"},
+    [BADGE_ALL_TOWERS]    = {"Tower gourmet", "taste every tower food"},
 };
 
 const char *pet_badge_name(pet_badge_t badge)
@@ -95,8 +97,9 @@ void pet_badges_check(pet_t *pet, bool day_ended)
     }
     award_if(pet, groups >= 5, BADGE_BALANCED_DAY);
 
+    /* The Wi-Fi and Bluetooth foods: what every device can hear. Towers have badges of their own. */
     bool wifi = true, ble = true;
-    for (int i = 0; i < FOOD_TYPE_COUNT; i++) {
+    for (int i = 0; i < FOOD_RADIO_COUNT; i++) {
         if (pet->tasted[i] == 0) {
             if (food_is_ble((food_type_t)i)) {
                 ble = false;
@@ -108,6 +111,13 @@ void pet_badges_check(pet_t *pet, bool day_ended)
     award_if(pet, wifi, BADGE_ALL_WIFI);
     award_if(pet, ble, BADGE_ALL_BLUETOOTH);
     award_if(pet, wifi && ble, BADGE_FULL_DEX);
+    bool a_tower = false, towers = true;
+    for (int i = FOOD_FIRST_TOWER; i < FOOD_TYPE_COUNT; i++) {
+        a_tower = a_tower || pet->tasted[i] > 0;
+        towers = towers && pet->tasted[i] > 0;
+    }
+    award_if(pet, a_tower, BADGE_FIRST_TOWER);
+    award_if(pet, towers, BADGE_ALL_TOWERS);
 
     /* Today plus the six days before it, with no gaps, fed and never hungry. */
     if (day_ended && pet->stage != STAGE_EGG) {

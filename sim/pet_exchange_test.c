@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "pet_core.h"
+#include "kept_0418.h"
 
 static int failures;
 
@@ -350,8 +351,145 @@ static void test_pet_and_farm_together(void)
     printf("a save is %u bytes\n", (unsigned)n);
 }
 
+/* The pet that 0.4.18 wrote into kept_0418.h, as a parcel and as a save. */
+static void check_kept(const pet_t *p, const char *how)
+{
+    printf("checking the kept pet %s\n", how);
+    CHECK(!p->away && p->id == 2705119120u && strcmp(p->name, "Keeper") == 0, "it is Keeper");
+    CHECK(p->stage == STAGE_ADULT && p->form == FORM_ROAMER && p->generation == 2 && p->traits == 24,
+          "an adult Roamer of the second generation, with its traits");
+    CHECK(p->meals == 12 && p->stage_meal_base == 5 && p->favourite == 2, "its meals and its favourite");
+    CHECK(p->tasted[FOOD_WIFI_OPEN] == 4 && p->tasted[FOOD_WIFI_SECURED] == 4 && p->tasted[FOOD_BLE_PHONE] == 4 &&
+          p->points[FOOD_WIFI_OPEN] == 3.75f && p->points[FOOD_WIFI_SECURED] == 3.75f &&
+          p->points[FOOD_BLE_PHONE] == 3.75f, "its food-dex");
+    CHECK(p->stomach > 19.98f && p->stomach < 19.99f && p->mood > 70.07f && p->mood < 70.09f,
+          "as full and as happy as it was");
+    CHECK(p->now - p->born == 8763681u - 8762888u, "and as old");
+    CHECK(p->walked_m == (uint32_t)(30 * PET_MILE_M) && p->rode_m == 123456, "its miles");
+    CHECK(p->secret[0] == 1 && p->secret[15] == 6, "its secret");
+    CHECK(p->farm.count == 1 && p->farm.forms == 1u << FORM_SINGER, "the farm it came with");
+    const pet_resident_t *r = &p->farm.resident[0];
+    CHECK(strcmp(r->name, "Juniper") == 0 && r->form == FORM_SINGER && r->id == 450519515u && r->meals == 8 &&
+          r->retired_day == 101 && r->days == 1 && r->generation == 1, "and Juniper, who retired there");
+    CHECK((p->badges & 0x8007u) == 0x8007u, "the badges");
+    CHECK(p->places.kind[PLACE_COFFEE].count == 3 && p->places.kind[PLACE_COFFEE].chains == 2 &&
+          p->places.kind[PLACE_COFFEE].chain[0] + p->places.kind[PLACE_COFFEE].chain[1] == 7 + 3 &&
+          p->places.offgrid_tier == 1, "the place badges");    /* a join puts the chains in order */
+}
+
+/*
+ * What 0.4.18 wrote must be taken in by every version after it: a pet set
+ * aside in a file, and the save on a device that is updated.
+ */
+static void test_kept_from_0418(void)
+{
+    static pet_t here;
+    pet_init(&here, NULL, T0 + 400 * DAY, 77);      /* a later day, and an unhatched egg */
+    bool arrived = false;
+    CHECK(pet_import(&here, PET_REALM_TEST, KEPT_PARCEL, sizeof(KEPT_PARCEL), here.now, &arrived) ==
+          PET_IMPORT_WRONG_REALM, "the kept parcel is a real one, and a test build refuses it");
+    CHECK(pet_import(&here, PET_REALM_RELEASE, KEPT_PARCEL, sizeof(KEPT_PARCEL), here.now, &arrived) ==
+          PET_IMPORT_OK && arrived, "a parcel written by 0.4.18 is taken in, pet and all");
+    check_kept(&here, "from its parcel");
+    CHECK(here.hops == 2 && pet_has_badge(&here, BADGE_MOVED) && here.farm.walk_tier == 1,
+          "one hop on, with the badges the crossing earns");
+
+    static pet_t back;
+    CHECK(pet_load(&back, NULL, KEPT_SAVE, sizeof(KEPT_SAVE), 8763681u + 400 * DAY),
+          "a save written by 0.4.18 loads");
+    check_kept(&back, "from its save");
+    CHECK(back.hops == 1 && !pet_has_badge(&back, BADGE_MOVED), "and it has not moved");
+    CHECK(back.craving == PET_NO_CRAVING && back.today.best == FOOD_TYPE_COUNT,
+          "its \"none\" is still none, though there are more foods now");
+    CHECK(back.tasted[FOOD_TOWER_FAR] == 0 && back.points[FOOD_TOWER_IN_USE] == 0 &&
+          back.farm.resident[0].favourite < GROUP_TOWERS, "it has eaten no towers, and nor had Juniper");
+}
+
+/* A pet that ate towers on a phone keeps them when it moves to a watch, and a tower-fed resident stays one. */
+static void test_towers_travel(void)
+{
+    static pet_t phone, watch;
+    device(&phone, 121, "Pylon");
+    for (int i = 0; i < 6; i++) {
+        meal(&phone, FOOD_TOWER_IN_USE, 2);
+        meal(&phone, FOOD_TOWER_FAR, 1);
+    }
+    retire(&phone, FORM_ROAMER, 122);
+    CHECK(phone.farm.resident[0].favourite == GROUP_TOWERS, "a pet raised mostly on towers retires as that");
+    snprintf(phone.name, sizeof(phone.name), "Mast");
+    meal(&phone, FOOD_TOWER_CITY, 1);
+    meal(&phone, FOOD_TOWER_RARE, 4);
+    float rare = phone.points[FOOD_TOWER_RARE];
+
+    pet_init(&watch, NULL, T0, 123);
+    CHECK(send(&phone, &watch, true, NULL) == PET_IMPORT_OK, "it moves to a device that hears no towers");
+    CHECK(watch.tasted[FOOD_TOWER_CITY] == 1 && watch.tasted[FOOD_TOWER_RARE] == 1 &&
+          watch.points[FOOD_TOWER_RARE] == rare, "and the towers it ate come with it");
+    CHECK(watch.farm.count == 1 && watch.farm.resident[0].favourite == GROUP_TOWERS,
+          "and the farm still knows what the resident liked best");
+    CHECK(watch.farm.towers == 12 && pet_towers_total(&watch) == 14 && pet_has_badge(&watch, BADGE_FIRST_TOWER),
+          "with the towers the retired pet ate, and the badge");
+
+    /* The towers badge reaches a watch on a visit, as the distance badges do. */
+    static pet_t far, near;
+    device(&far, 141, "Aerial");
+    far.farm.towers = 1200;
+    pet_tower_check(&far);
+    device(&near, 142, "Wren");
+    CHECK(far.farm.tower_tier == 2 && send(&far, &near, false, NULL) == PET_IMPORT_OK &&
+          near.farm.tower_tier == 2 && near.farm.towers == 1200, "a visit brings the towers badge across");
+
+    /* A resident that never ate is still that, and not a lover of towers. */
+    static pet_t a, b;
+    pet_init(&a, NULL, T0, 131);
+    retire(&a, FORM_HOMEBODY, 132);
+    CHECK(a.farm.resident[0].favourite == GROUP_COUNT, "a pet that never ate has no favourite");
+    pet_init(&b, NULL, T0, 133);
+    CHECK(send(&a, &b, false, NULL) == PET_IMPORT_OK && b.farm.resident[0].favourite == GROUP_COUNT,
+          "nor has it one after a visit");
+    static pet_t back;
+    size_t n = pet_save(&b, s_save_a, sizeof(s_save_a));
+    CHECK(n > 0 && pet_load(&back, NULL, s_save_a, n, b.now) && back.farm.resident[0].favourite == GROUP_COUNT,
+          "nor after a save");
+}
+
+/* A Lookout in the farm: it travels, and a build from before it can still read the parcel. */
+static void test_lookout_travels(void)
+{
+    static pet_t phone, watch, back;
+    device(&phone, 151, "Spire");
+    retire(&phone, FORM_LOOKOUT, 152);
+    CHECK(phone.farm.count == 1 && phone.farm.resident[0].form == FORM_LOOKOUT &&
+          (phone.farm.forms >> FORM_LOOKOUT & 1), "a Lookout retires to the farm");
+    device(&watch, 153, "Finch");
+    CHECK(send(&phone, &watch, false, NULL) == PET_IMPORT_OK && watch.farm.count == 1 &&
+          watch.farm.resident[0].form == FORM_LOOKOUT && (watch.farm.forms >> FORM_LOOKOUT & 1),
+          "and a visit brings it across as a Lookout");
+
+    /* Where a build from before the Lookout reads a resident's form, the parcel says "none". */
+    size_t n = pet_export(&phone, PET_REALM_TEST, false, s_parcel, sizeof(s_parcel));
+    size_t at = 0;
+    for (size_t i = 0; i + PET_NAME_MAX < n && !at; i++) {
+        if (!memcmp(s_parcel + i, phone.farm.resident[0].name, strlen(phone.farm.resident[0].name) + 1)) {
+            at = i + PET_NAME_MAX;
+        }
+    }
+    CHECK(at && s_parcel[at] == FORM_NONE, "an older build is shown no form it does not know");
+
+    /* A device that held it without its form learns the form at the next meeting. */
+    watch.farm.resident[0].form = FORM_NONE;
+    CHECK(send(&phone, &watch, false, NULL) == PET_IMPORT_OK && watch.farm.resident[0].form == FORM_LOOKOUT,
+          "a resident kept without its form gets it back");
+    n = pet_save(&watch, s_save_a, sizeof(s_save_a));
+    CHECK(n > 0 && pet_load(&back, NULL, s_save_a, n, watch.now) && back.farm.resident[0].form == FORM_LOOKOUT,
+          "and it is saved as one");
+}
+
 int main(void)
 {
+    test_kept_from_0418();
+    test_towers_travel();
+    test_lookout_travels();
     test_there_and_back();
     test_habitats_stay();
     test_refusals();

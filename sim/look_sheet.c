@@ -5,7 +5,7 @@
  *
  *   look_sheet OUT.bmp STAGE FORM [MOOD [ACTION [MS [UNDERFED [SIZE]]]]]
  *
- * STAGE 0-3 (egg, hatchling, juvenile, adult), FORM 0-9 (pet_form_t),
+ * STAGE 0-3 (egg, hatchling, juvenile, adult), FORM 0-10 (pet_form_t),
  * MOOD 0-5 (pet_mood_t), ACTION 0-5 (pet_action_t, or 9 to munch),
  * MS how long to let it animate before the picture (default 600),
  * SIZE the side of the square in pixels (default 400, the watch's). Time is

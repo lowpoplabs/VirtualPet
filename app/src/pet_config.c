@@ -67,7 +67,7 @@ static const entry_t TUNING[] = {
     {"visit_mood", K_FLOAT, TUNE(visit_mood), 1, 0, 50, "mood for arriving somewhere that is not home"},
     {"prism_max_share", K_FLOAT, TUNE(prism_max_share), 1, 0.05f, 1,
      "Prism: no food group above this share of the diet"},
-    {"prism_min_types", K_INT, TUNE(prism_min_types), 1, 1, FOOD_TYPE_COUNT,
+    {"prism_min_types", K_INT, TUNE(prism_min_types), 1, 1, FOOD_RADIO_COUNT,
      "Prism: at least this many food types tasted"},
 
     /* Personality. The pull toward an action is multiplied by these: 1 changes nothing. */
@@ -90,6 +90,8 @@ static const entry_t TUNING[] = {
 
     {"favourite_weight", K_FLOAT, TUNE(favourite_weight), 1, 1, 10,
      "the favourite food picked on the Pet card counts this many times over toward its form"},
+    {"lookout_min_share", K_FLOAT, TUNE(lookout_min_share), 1, 0.05f, 1,
+     "Lookout: phone towers are at least this share of the diet"},
 };
 #define TUNING_COUNT ((int)(sizeof(TUNING) / sizeof(TUNING[0])))
 

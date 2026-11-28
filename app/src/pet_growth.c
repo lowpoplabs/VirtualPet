@@ -16,7 +16,58 @@ static const pet_group_t GROUP_OF[FOOD_TYPE_COUNT] = {
     [FOOD_BLE_PHONE] = GROUP_GADGETS,     [FOOD_BLE_WATCH] = GROUP_GADGETS,
     [FOOD_BLE_UNKNOWN] = GROUP_OTHER,     [FOOD_BLE_TRACKER] = GROUP_OTHER,
     [FOOD_BLE_TV] = GROUP_OTHER,
+    [FOOD_TOWER_FAR] = GROUP_TOWERS,      [FOOD_TOWER_CITY] = GROUP_TOWERS,
+    [FOOD_TOWER_RARE] = GROUP_TOWERS,     [FOOD_TOWER_IN_USE] = GROUP_TOWERS,
 };
+
+static bool s_hears_towers;
+
+void pet_hears_towers_set(bool can)
+{
+    s_hears_towers = can;
+}
+
+bool pet_hears_towers(void)
+{
+    return s_hears_towers;
+}
+
+static bool dex_has_towers(const pet_t *pet)
+{
+    if (s_hears_towers) {
+        return true;
+    }
+    for (int i = FOOD_FIRST_TOWER; i < FOOD_TYPE_COUNT; i++) {
+        if (pet->tasted[i] > 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int pet_dex_size(const pet_t *pet)
+{
+    return dex_has_towers(pet) ? FOOD_TYPE_COUNT : FOOD_RADIO_COUNT;
+}
+
+int pet_dex_tasted(const pet_t *pet)
+{
+    int n = 0;
+    for (int i = 0; i < FOOD_TYPE_COUNT; i++) {
+        n += pet->tasted[i] > 0;
+    }
+    return n;
+}
+
+uint32_t pet_group_color(pet_group_t group)
+{
+    static const uint32_t colors[GROUP_COUNT] = {
+        [GROUP_NETWORKS] = 0x6FA8FF, [GROUP_SCAVENGE] = 0xFFB454, [GROUP_MUSIC] = 0xE58CF2,
+        [GROUP_CARS] = 0xFF6B6B,     [GROUP_GADGETS] = 0x8CF2B0,  [GROUP_OTHER] = 0x7A8494,
+        [GROUP_TOWERS] = 0xF2E05C,
+    };
+    return group < GROUP_COUNT ? colors[group] : 0x7A8494;
+}
 
 pet_group_t pet_food_group(food_type_t type)
 {
@@ -27,6 +78,7 @@ const char *pet_group_name(pet_group_t group)
 {
     static const char *const names[GROUP_COUNT] = {
         "networks", "junk and hotspots", "music", "cars", "phones and watches", "odds and ends",
+        "towers",
     };
     return group < GROUP_COUNT ? names[group] : "?";
 }
@@ -41,7 +93,7 @@ const char *pet_form_name(pet_form_t form)
 {
     static const char *const names[FORM_COUNT] = {
         "", "Grazer", "Hunter", "Homebody", "Roamer", "Scavenger",
-        "Singer", "Racer", "Glowbug", "Prism",
+        "Singer", "Racer", "Glowbug", "Prism", "Lookout",
     };
     return form < FORM_COUNT ? names[form] : "?";
 }
@@ -64,15 +116,35 @@ void pet_group_points(const pet_t *pet, float points[GROUP_COUNT])
 static void form_points(const pet_t *pet, float g[GROUP_COUNT])
 {
     pet_group_points(pet, g);
-    if (pet->favourite >= 1 && pet->favourite <= PET_FAVOURITE_MAX) {
+    if ((pet->favourite >= 1 && pet->favourite <= PET_FAVOURITE_MAX) ||
+        pet->favourite == PET_FAVOURITE_TOWERS) {
         g[pet->favourite - 1] *= pet->tune.favourite_weight >= 1 ? pet->tune.favourite_weight : 1;
     }
+}
+
+bool pet_favourite_ok(const pet_t *pet, int favourite)
+{
+    if (favourite == PET_FAVOURITE_TOWERS) {
+        return s_hears_towers || pet_dex_size(pet) > FOOD_RADIO_COUNT;
+    }
+    return favourite >= 0 && favourite <= PET_FAVOURITE_MAX;
+}
+
+int pet_favourite_next(const pet_t *pet)
+{
+    int f = pet->favourite;
+    do {
+        f = f >= PET_FAVOURITE_TOWERS ? 0 : f + 1;
+    } while (!pet_favourite_ok(pet, f));
+    return f;
 }
 
 /*
  * Wi-Fi or Bluetooth, but for cars: a car's Wi-Fi counts with the cars, on
  * the Hunter's side, so that all car food leads to the Racer. Odds and ends
- * (crumbs, trackers, TVs) count on the Bluetooth side. A food eaten again in one day is worth half each time,
+ * (crumbs, trackers, TVs) count on the Bluetooth side, and towers on
+ * neither: a device that hears them must not grow a different juvenile for
+ * it. A food eaten again in one day is worth half each time,
  * so a day gives about twice a food's value however much of it there is,
  * and without them the Bluetooth side has too few kinds to keep up.
  */
@@ -85,27 +157,49 @@ static pet_form_t juvenile_form(const float g[GROUP_COUNT])
 
 static bool is_prism(const pet_t *pet)
 {
+    /*
+     * Balanced across the Wi-Fi and Bluetooth groups, as it always was.
+     * Towers are left out, so a pet on a watch, which hears none, and one
+     * on a phone are asked the same thing.
+     */
     float g[GROUP_COUNT];
     pet_group_points(pet, g);
     float total = 0, biggest = 0;
-    for (int i = 0; i < GROUP_COUNT; i++) {
+    for (int i = 0; i < GROUP_TOWERS; i++) {
         total += g[i];
         if (g[i] > biggest) {
             biggest = g[i];
         }
     }
     int types = 0;
-    for (int i = 0; i < FOOD_TYPE_COUNT; i++) {
+    for (int i = 0; i < FOOD_RADIO_COUNT; i++) {
         types += pet->tasted[i] > 0;
     }
     return total > 0 && biggest <= pet->tune.prism_max_share * total &&
            types >= pet->tune.prism_min_types;
 }
 
+/*
+ * Towers a good share of everything it ate, with the owner's favourite
+ * counted as the form counts it. Open to a Grazer and a Hunter alike.
+ */
+static bool is_lookout(const pet_t *pet, const float g[GROUP_COUNT])
+{
+    float total = 0;
+    for (int i = 0; i < GROUP_COUNT; i++) {
+        total += g[i];
+    }
+    return g[GROUP_TOWERS] > 0 && g[GROUP_TOWERS] >= pet->tune.lookout_min_share * total;
+}
+
 static pet_form_t adult_form(const pet_t *pet, pet_form_t branch, const float g[GROUP_COUNT])
 {
+    /* Prism first: it is the hardest to raise, and is judged the same with towers or without. */
     if (is_prism(pet)) {
         return FORM_PRISM;
+    }
+    if (is_lookout(pet, g)) {
+        return FORM_LOOKOUT;
     }
     if (branch == FORM_HUNTER) {
         /* The biggest of the three Hunter groups. A Hunter raised on crumbs is a Glowbug. */

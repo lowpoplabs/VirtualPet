@@ -180,6 +180,8 @@ bool pet_ride_scan(pet_ride_t *r, bool carried, const uint16_t *prints, int hear
     }
     r->at = (uint8_t)((r->at + 1) % RIDE_SCANS);
 
+    bool tower = r->tower != 0;
+    r->tower = 0;
     if (!carried || stayed > came) {
         /* Lying still, or mostly among the networks of a moment ago: somewhere, not on the way. */
         r->run = 0;
@@ -189,6 +191,9 @@ bool pet_ride_scan(pet_ride_t *r, bool carried, const uint16_t *prints, int hear
             r->run++;
         }
         r->quiet = 0;
+    } else if (tower && r->run > 0) {
+        /* No networks, but another tower: still on the way, and the empty stretch starts over. */
+        r->quiet = 0;
     } else if (r->quiet < RIDE_QUIET_MAX) {
         /* An empty stretch of road says nothing either way. */
         r->quiet++;
@@ -196,6 +201,11 @@ bool pet_ride_scan(pet_ride_t *r, bool carried, const uint16_t *prints, int hear
         r->run = 0;
     }
     return r->run >= RIDE_PASSES;
+}
+
+void pet_ride_tower(pet_ride_t *r)
+{
+    r->tower = 1;
 }
 
 bool pet_ride_passing(const pet_ride_t *r)

@@ -148,13 +148,13 @@
         <tr><td>Egg</td><td>Under an hour</td><td>Hatches after its first five meals</td></tr>
         <tr><td>Hatchling</td><td>About a week</td><td>Every pet looks the same</td></tr>
         <tr><td>Juvenile</td><td>About two weeks</td><td>Becomes a Grazer if it ate mostly Wi-Fi, a Hunter if mostly Bluetooth. Cars count for the Hunter either way</td></tr>
-        <tr><td>Adult</td><td>About nine weeks</td><td>Becomes one of seven animals, decided by its diet</td></tr>
+        <tr><td>Adult</td><td>About nine weeks</td><td>Becomes one of eight animals, decided by its diet</td></tr>
       </table>
       <p>A stage ends when the pet has both lived its days and eaten its meals. Time alone is
       not enough, so a pet that has been in a drawer picks up where it left off.</p>
-      <h3>The seven animals</h3>
-      <p>A Grazer can grow into three animals and a Hunter into three others, and a seventh is
-      open to both. What each looks like is left for you to find out; how to raise one is
+      <h3>The eight animals</h3>
+      <p>A Grazer can grow into three animals and a Hunter into three others, and two more
+      are open to both. What each looks like is left for you to find out; how to raise one is
       not a secret.</p>
       <table>
         <tr><th>Animal</th><th>Grows from</th><th>Raise it on</th></tr>
@@ -165,6 +165,7 @@
         <tr><td>Racer</td><td>Hunter</td><td>Cars above all, by their Wi-Fi or their Bluetooth: car parks and busy roads</td></tr>
         <tr><td>Glowbug</td><td>Hunter</td><td>Phones and watches, or no clear lead among the three</td></tr>
         <tr><td>Prism</td><td>Either</td><td>A bit of everything: many kinds of food, and no one group far ahead</td></tr>
+        <tr><td>Lookout</td><td>Either</td><td>Phone towers, for about a third of what it eats. Only a phone hears towers, so the pet has to live on one for a while</td></tr>
       </table>
       <p>The diet screen says what yours is drifting toward, so you can see whether a change
       of habits is working. Finding many kinds of food counts for more than finding a lot of
@@ -173,10 +174,12 @@
       <p>A pet raised on the same daily round eats the same food, and grows into the same
       animal every time. To get another, change where it eats, or tell it what to like. Hold
       the pet to open its card and tap <strong>Favourite</strong> to pick a kind of food:
-      networks, hotspots, music, cars or phones. Its favourite counts for much more in what it
+      networks, hotspots, music, cars or phones, and towers too where the pet can hear them
+      or has eaten one before. Its favourite counts for much more in what it
       grows into, as a hatchling choosing between Grazer and Hunter and as a juvenile choosing
       its animal, though it still has to find some. A favourite does not help toward a Prism,
-      which goes by what the pet really ate. The button goes away once the pet is grown.</p>
+      which goes by what the pet really ate. A pet whose diet fits both a Prism and a Lookout
+      becomes a Prism. The button goes away once the pet is grown.</p>
       <h3>Life speed</h3>
       <p>In Settings, "Life speed" sets how long a whole life takes: about 12 weeks on slow,
       6 on medium and 3 on fast. It changes only how quickly the pet grows. Hunger and mood
@@ -210,8 +213,8 @@
 
     <section id="badges">
       <h2>Badges</h2>
-      <p>There are 36 badges: for first times, for big days, for filling the food-dex, for
-      places, for distance, and for raising generations. The Badges screen lists the ones you
+      <p>There are 39 badges: for first times, for big days, for filling the food-dex, for
+      places, for distance, for towers, and for raising generations. The Badges screen lists the ones you
       have first, then the rest with how to earn each.</p>
       <p>Badges belong to you, not to one pet. They carry on from each pet to the next.</p>
       <h3>Distance</h3>
@@ -225,6 +228,17 @@
       <p>Distance needs a device that can tell how far it has gone, which today is a phone.
       A watch by itself cannot, so its pet earns these while it lives on a phone, and the
       badges come back with it. Only the distance is kept, never where.</p>
+      <h3>Towers</h3>
+      <p>Three badges are for mobile phone towers, which only a phone hears (see
+      <a href="#phone">On a phone</a>). One is for the first tower a pet eats, and one for a
+      pet that tastes all four tower foods. The third counts the towers your pets have
+      eaten, all of them together.</p>
+      <table>
+        <tr><th>Badge</th><th>Bronze</th><th>Silver</th><th>Gold</th></tr>
+        <tr><td>Towers</td><td>100</td><td>1,000</td><td>5,000</td></tr>
+      </table>
+      <p>A watch's pet earns these while it lives on a phone, and a visit brings them back.
+      Only the count is kept, never which towers.</p>
     </section>
 
     <section id="farm">
@@ -412,7 +426,7 @@ best = Oh, {food}! Lovely.</code></pre>
 
     <section id="phone">
       <h2>On a phone</h2>
-      <p>The Android app runs the same pet as the watch. Feeding, moods, growing up, the seven
+      <p>The Android app runs the same pet as the watch. Feeding, moods, growing up, the eight
       animals, places, badges and the farm all work as this manual says. What differs is how
       you get around, how it listens, and which settings there are.</p>
       <h3>Getting around</h3>
@@ -441,6 +455,25 @@ best = Oh, {food}! Lovely.</code></pre>
         itself, but Android lets it hear Bluetooth only until you open the app. "Keep
         hearing Wi-Fi after a restart", in Phone settings, removes that limit by asking for
         Location "Allow all the time". No position is read either way.</li>
+      </ul>
+      <h3>Towers</h3>
+      <p>A phone also hears the mobile phone towers around it, and to the pet they are food
+      like any other: once a day each, in a group of their own on the diet chart.</p>
+      <table>
+        <tr><th>Food</th><th>What it is</th></tr>
+        <tr><td>Far tower</td><td>A tower on the low bands that carry a long way. The usual kind out of town</td></tr>
+        <tr><td>City tower</td><td>A tower on the middle bands. The usual kind in town</td></tr>
+        <tr><td>Rare tower</td><td>A tower on the high bands, which reach only a short way. Worth the most</td></tr>
+        <tr><td>Tower in use</td><td>The tower the phone is connected to, whatever its band</td></tr>
+      </table>
+      <ul class="plain">
+        <li><strong>Nothing about a tower is kept.</strong> Not its number, not where it is.
+        Only that a food of that kind was eaten.</li>
+        <li><strong>A pet that moves to a watch</strong> keeps the towers it has eaten. The
+        watch hears none, so there the pet never craves one and is never told they are
+        missing.</li>
+        <li><strong>A Prism</strong> and the food-dex badges are judged without towers, so
+        they are the same on a watch and a phone.</li>
       </ul>
       <h3>Settings</h3>
       <p>The pet's settings are on the More tab. The phone looks after its own screen and

@@ -117,7 +117,7 @@ typedef enum {
     /* The farm. */
     PET_LINE_RETIRING,      /* "Retire Bob..." (the watch's button) when it can; otherwise why not yet */
     /* The line under each menu tile. */
-    PET_LINE_TILE_DEX,      /* "9 of 15 tasted" */
+    PET_LINE_TILE_DEX,      /* "9 of 15 tasted" (of 19 where towers are heard) */
     PET_LINE_TILE_BADGES,   /* "3 of 24 earned" */
     PET_LINE_TILE_PLACES,   /* "2 habitats" */
     PET_LINE_TILE_FARM,     /* "ready to retire", "empty", "2 retired" */
@@ -171,7 +171,10 @@ void pet_app_setting_step(pet_setting_id_t what, int dir);
 /* Names the pet, and saves. "" takes the name away. Cut to PET_NAME_MAX - 1 bytes. */
 void pet_app_rename(const char *name);
 
-/* The favourite food: 0 for none, up to PET_FAVOURITE_MAX. False for an adult, whose form is decided. */
+/*
+ * The favourite food: any value pet_favourite_ok() allows, 0 for none.
+ * False for an adult, whose form is decided.
+ */
 bool pet_app_set_favourite(int favourite);
 
 /* Names a habitat ("" takes the name away). False when there is no such habitat. */

@@ -1,6 +1,6 @@
 /*
- * Food: turning one sighted Wi-Fi network or Bluetooth LE device into a
- * food type and value. Pure logic with no hardware or LVGL dependency, so
+ * Food: turning one sighted Wi-Fi network, Bluetooth LE device or mobile
+ * phone tower into a food type and value. Pure logic with no hardware or LVGL dependency, so
  * it runs in desktop tests as well as on the boards.
  *
  * Anything matched by name is a guess. The name lists are in pet_food.c
@@ -34,10 +34,23 @@ typedef enum {
     FOOD_BLE_TV,
     FOOD_BLE_SPEAKER,
     FOOD_BLE_CAR,
+    /*
+     * Mobile phone towers, for a device that can hear them (a phone). By
+     * how far the band carries, since band numbers differ from country to
+     * country, and the one the device is using is a food of its own.
+     */
+    FOOD_TOWER_FAR,      /* under 1 GHz: the long-reach bands, the commonest */
+    FOOD_TOWER_CITY,     /* 1 to 3 GHz */
+    FOOD_TOWER_RARE,     /* 3 GHz and up */
+    FOOD_TOWER_IN_USE,   /* the tower the device is using, whatever its band */
     FOOD_TYPE_COUNT,
 } food_type_t;
 
-#define FOOD_FIRST_BLE FOOD_BLE_UNKNOWN
+/* New foods are only ever added at the end: the save keeps them by number. */
+#define FOOD_FIRST_BLE   FOOD_BLE_UNKNOWN
+#define FOOD_FIRST_TOWER FOOD_TOWER_FAR
+/* The Wi-Fi and Bluetooth foods, which every device can hear. */
+#define FOOD_RADIO_COUNT FOOD_FIRST_TOWER
 
 typedef enum {
     WIFI_SEC_OPEN,
@@ -70,10 +83,20 @@ typedef struct {
 food_type_t food_classify_wifi(const wifi_sighting_t *s);
 food_type_t food_classify_ble(const ble_sighting_t *s);
 
+/*
+ * A tower. kind is its generation (2, 3, 4 or 5; 0 = not known) and band
+ * the band number as that generation counts them (0 = not known). mhz is
+ * the frequency it sends on, for a platform that knows it and not the band
+ * (0 = not known); when given, it decides. A tower of which neither is
+ * known is taken for the commonest sort, a far one.
+ */
+food_type_t food_classify_tower(uint8_t kind, uint32_t band, uint32_t mhz, bool in_use);
+
 /* Short lower-case label, e.g. "speaker". */
 const char *food_label(food_type_t type);
 
-static inline bool food_is_ble(food_type_t type) { return type >= FOOD_FIRST_BLE; }
+static inline bool food_is_ble(food_type_t type) { return type >= FOOD_FIRST_BLE && type < FOOD_FIRST_TOWER; }
+static inline bool food_is_tower(food_type_t type) { return type >= FOOD_FIRST_TOWER && type < FOOD_TYPE_COUNT; }
 
 /*
  * Base value from the plan's tables. A hidden network is worth 1, or now

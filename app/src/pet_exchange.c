@@ -15,6 +15,10 @@
  *                 then each resident
  *       place badges: how many kinds, then each kind
  *       the off the grid tier
+ *       then what later builds added, each at the end: the distances and
+ *       their badges; each resident's favourite food group as it is now
+ *       numbered; the retired pets' towers and the towers badge; each
+ *       resident's form as it is now numbered
  *   the pet: its length (0 with no pet), then a save as pet_save() writes
  *            it, with the habitats taken out
  *   a CRC of all the above
@@ -29,6 +33,20 @@
 
 #define PARCEL_MAGIC  0x58454642u   /* "BFEX" */
 #define PARCEL_FORMAT 1
+/*
+ * A resident's favourite group is one byte in the middle of the
+ * collection, and a build from before towers refuses any above this: there
+ * were six groups, and this was "it never ate". So that byte still says
+ * what such a build can read, and the true number follows at the end.
+ */
+#define GROUPS_BEFORE_TOWERS 6
+/*
+ * The same for a resident's form: a build from before the Lookout refuses
+ * the whole parcel for a form it does not know. So a later form goes as
+ * "none" there, which no pet retires as, and its true number follows at
+ * the end.
+ */
+#define FORMS_BEFORE_LOOKOUT 10
 
 uint32_t pet_crc32(const uint8_t *data, size_t len);            /* pet_save.c */
 uint32_t pet_save_version(void);                                /* pet_save.c */
@@ -90,9 +108,9 @@ static void put_collection(cursor_t *c, const pet_t *pet)
     for (int i = 0; i < f->count && i < FARM_MAX; i++) {
         const pet_resident_t *r = &f->resident[i];
         put(c, r->name, PET_NAME_MAX);
-        put_u8(c, r->form);
+        put_u8(c, r->form < FORMS_BEFORE_LOOKOUT ? r->form : FORM_NONE);
         put_u8(c, r->traits);
-        put_u8(c, r->favourite);
+        put_u8(c, r->favourite < GROUPS_BEFORE_TOWERS ? r->favourite : GROUPS_BEFORE_TOWERS);
         put(c, &r->generation, 2);
         put(c, &r->days, 2);
         put_u32(c, r->retired_day);
@@ -112,6 +130,16 @@ static void put_collection(cursor_t *c, const pet_t *pet)
     put_u32(c, f->rode_m);
     put_u8(c, f->walk_tier);
     put_u8(c, f->ride_tier);
+    put_u8(c, f->count);
+    for (int i = 0; i < f->count && i < FARM_MAX; i++) {
+        put_u8(c, f->resident[i].favourite);
+    }
+    put_u32(c, f->towers);
+    put_u8(c, f->tower_tier);
+    put_u8(c, f->count);
+    for (int i = 0; i < f->count && i < FARM_MAX; i++) {
+        put_u8(c, f->resident[i].form);
+    }
 }
 
 /* Reads what this build knows of a collection, and steps over the rest. */
@@ -141,8 +169,11 @@ static bool get_collection(cursor_t *c, collection_t *col)
         r->meals = get_u32(c);
         r->id = get_u32(c);
         if (!c->ok || r->form >= FORM_COUNT || r->traits >= (1u << TRAIT_COUNT) ||
-            r->favourite > GROUP_COUNT || r->id == 0) {
+            r->favourite > GROUPS_BEFORE_TOWERS || r->id == 0) {
             return false;
+        }
+        if (r->favourite == GROUPS_BEFORE_TOWERS) {
+            r->favourite = GROUP_COUNT;     /* it never ate, unless the end of the collection says better */
         }
     }
     uint32_t kinds = get_u32(c);
@@ -171,7 +202,28 @@ static bool get_collection(cursor_t *c, collection_t *col)
         f->walk_tier = get_u8(c);
         f->ride_tier = get_u8(c);
     }
+    if (c->ok && (size_t)(c->end - c->p) >= 1u + f->count && *c->p == f->count) {
+        get_u8(c);
+        for (int i = 0; i < f->count; i++) {
+            uint8_t favourite = get_u8(c);  /* a later build may have more groups */
+            f->resident[i].favourite = favourite < GROUP_COUNT ? favourite : GROUP_COUNT;
+        }
+        if ((size_t)(c->end - c->p) >= 5) {
+            f->towers = get_u32(c);
+            f->tower_tier = get_u8(c);
+        }
+        if ((size_t)(c->end - c->p) >= 1u + f->count && *c->p == f->count) {
+            get_u8(c);
+            for (int i = 0; i < f->count; i++) {
+                uint8_t form = get_u8(c);   /* a later build may have more forms: then "none" stays */
+                if (form != FORM_NONE && form < FORM_COUNT) {
+                    f->resident[i].form = form;
+                }
+            }
+        }
+    }
     return c->ok && col->offgrid_tier <= PLACE_TIER_MAX && f->walk_tier <= PLACE_TIER_MAX &&
+           f->tower_tier <= PLACE_TIER_MAX &&
            f->ride_tier <= PLACE_TIER_MAX;
 }
 
@@ -199,6 +251,10 @@ static void farm_merge(pet_farm_t *into, const pet_farm_t *from)
         bool have = false;
         for (int j = 0; j < n && !have; j++) {
             have = all[j].id == from->resident[i].id;
+            /* One side may hold it from a build that did not know its form. */
+            if (have && all[j].form == FORM_NONE) {
+                all[j].form = from->resident[i].form;
+            }
         }
         if (!have) {
             all[n++] = from->resident[i];
@@ -234,6 +290,9 @@ static void farm_merge(pet_farm_t *into, const pet_farm_t *from)
     into->rode_m = from->rode_m > into->rode_m ? from->rode_m : into->rode_m;
     into->walk_tier = from->walk_tier > into->walk_tier ? from->walk_tier : into->walk_tier;
     into->ride_tier = from->ride_tier > into->ride_tier ? from->ride_tier : into->ride_tier;
+    /* And their towers, the same way. */
+    into->towers = from->towers > into->towers ? from->towers : into->towers;
+    into->tower_tier = from->tower_tier > into->tower_tier ? from->tower_tier : into->tower_tier;
 }
 
 /*
@@ -463,5 +522,6 @@ pet_import_t pet_import(pet_t *pet, pet_realm_t realm, const uint8_t *buf, size_
     }
     pet_badges_check(pet, false);   /* the joined farm may complete a badge neither had */
     pet_distance_check(pet);        /* and the pet that arrived brings its miles */
+    pet_tower_check(pet);           /* and its towers */
     return PET_IMPORT_OK;
 }

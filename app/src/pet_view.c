@@ -34,8 +34,17 @@ typedef struct {
 
 enum {
     LOOK_PLAIN, LOOK_COW, LOOK_FOX, LOOK_BUTTERFLY, LOOK_CRAB, LOOK_HARE, LOOK_OCTOPUS,
-    LOOK_UNICORN,
+    LOOK_UNICORN, LOOK_GIRAFFE,
 };
+
+/*
+ * The Lookout: a giraffe, sandy with chestnut patches. It has ears, and its
+ * two little horns are its antennae, so like the Prism it has both.
+ */
+#define GIRAFFE_PATCH  0xB06A2C
+#define GIRAFFE_PALE   0xFFF3D6
+#define GIRAFFE_EAR_IN 0xF2B48C
+#define GIRAFFE_NOSE   0x7A4420
 
 /*
  * The Prism: a unicorn, with ears and a horn that is its one antenna. Its
@@ -93,6 +102,7 @@ static const look_t LOOKS[FORM_COUNT] = {
     [FORM_RACER]     = {0xF48FB1, 190, 184, 0, 0, 0, false, false, LOOK_HARE},  /* hare */
     [FORM_GLOWBUG]   = {0xA9A2FF, 204, 180, 0, 0, 0, true, false, LOOK_OCTOPUS},   /* dumbo octopus */
     [FORM_PRISM]     = {0x8CF2B0, 196, 186, 0, 0, 0, false, true, LOOK_UNICORN},   /* unicorn */
+    [FORM_LOOKOUT]   = {0xF4D98C, 178, 206, 0, 0, 0, false, false, LOOK_GIRAFFE},  /* giraffe */
 };
 
 #define EGG_W     150
@@ -1306,6 +1316,41 @@ static void unicorn_top(int32_t body_top)
     }
 }
 
+/* ---- The Lookout -------------------------------------------------------- */
+
+/* Behind the body: a thin tail with a dark tuft, ears out to the sides, and the two horns. */
+static void giraffe_back(const look_t *k, int32_t body_top)
+{
+    place(bar(s_root, 50, 10, k->color, 5), LV_ALIGN_BOTTOM_MID, k->body_w / 2 + 6, -62);
+    place(shape(s_root, 24, 30, GIRAFFE_PATCH), LV_ALIGN_BOTTOM_MID, k->body_w / 2 + 34, -50);
+    for (int i = 0; i < 2; i++) {
+        int side = i == 0 ? -1 : 1;
+        lv_obj_t *ear = body_part(s_root, 64, 32, k->color);
+        place(ear, LV_ALIGN_TOP_MID, side * (k->body_w / 2 + 8), body_top + 30);
+        lv_obj_center(shape(ear, 38, 16, GIRAFFE_EAR_IN));
+        /* A horn: short and thick, in the patches' brown, with the antenna's tip on top. */
+        int32_t dx = side * (k->body_w * 21 / 100);
+        s_stalk[i] = bar(s_root, 24, 64, GIRAFFE_PATCH, 12);
+        place(s_stalk[i], LV_ALIGN_TOP_MID, dx, body_top - 44);
+        s_tip[i] = shape(s_root, 34, 34, TIP_COLOR);
+        place(s_tip[i], LV_ALIGN_TOP_MID, dx, body_top - 64);
+    }
+}
+
+/* Its patches: blocky, around the edge of the body, clear of the face. */
+static void giraffe_patches(void)
+{
+    static const int16_t PATCH[][4] = {
+        {-36, -80, 28, 22}, {6, -88, 30, 20},  {44, -74, 24, 22},
+        {-76, -34, 18, 28}, {76, -30, 18, 26}, {-74, 14, 20, 30}, {75, 18, 18, 26},
+        {-58, 58, 26, 22},  {56, 62, 26, 20},
+    };
+    for (int i = 0; i < (int)(sizeof(PATCH) / sizeof(PATCH[0])); i++) {
+        place(bar(s_body, PATCH[i][2], PATCH[i][3], GIRAFFE_PATCH, 9), LV_ALIGN_CENTER,
+              PATCH[i][0], PATCH[i][1]);
+    }
+}
+
 /* Shaggy hair: a row of rounded locks hanging from `top`, in two shades. */
 static void build_locks(lv_obj_t *parent, lv_align_t align, int32_t top, const int16_t (*locks)[3],
                         int count)
@@ -1346,6 +1391,9 @@ static void build_critter(const look_t *k)
         place(tail, LV_ALIGN_BOTTOM_MID, k->body_w / 2 + 6, -26);
         build_hare_ear(0, k, body_top, -36, 58, false);
         build_hare_ear(1, k, body_top, 36, 42, true);
+    }
+    if (k->style == LOOK_GIRAFFE) {
+        giraffe_back(k, body_top);
     }
 
     /* Ears and antennae first so the body overlaps their bases. */
@@ -1399,7 +1447,7 @@ static void build_critter(const look_t *k)
     s_belly = shape(s_body, k->body_w * 38 / 100, k->body_h * 20 / 100, 0xFFFFFF);
     lv_obj_set_style_bg_opa(s_belly, k->glow ? LV_OPA_70 : LV_OPA_20, 0);
     place(s_belly, LV_ALIGN_BOTTOM_MID, 0, -12);
-    if (k->style == LOOK_COW) {
+    if (k->style == LOOK_COW || k->style == LOOK_GIRAFFE) {
         lv_obj_add_flag(s_belly, LV_OBJ_FLAG_HIDDEN);   /* the muzzle sits there instead */
     }
 
@@ -1414,6 +1462,9 @@ static void build_critter(const look_t *k)
 
     if (k->style == LOOK_CRAB) {
         build_speckles();   /* before the eyes, so the eyes sit over them */
+    }
+    if (k->style == LOOK_GIRAFFE) {
+        giraffe_patches();
     }
     int32_t eye_y = -(k->body_h * 15 / 100);
     if (k->style == LOOK_OCTOPUS) {
@@ -1436,6 +1487,15 @@ static void build_critter(const look_t *k)
     if (k->style == LOOK_UNICORN) {
         snout(eye_y, 98);
         blush(eye_y, 70);
+    }
+    if (k->style == LOOK_GIRAFFE) {
+        /* A long pale muzzle with nostrils; the mouth moves down onto it. */
+        lv_obj_t *muzzle = shape(s_body, 102, 66, GIRAFFE_PALE);
+        place(muzzle, LV_ALIGN_CENTER, 0, eye_y + 74);
+        for (int i = 0; i < 2; i++) {
+            place(shape(muzzle, 10, 8, GIRAFFE_NOSE), LV_ALIGN_TOP_MID, i == 0 ? -18 : 18, 12);
+        }
+        s_mouth_y = eye_y + 86;
     }
     if (k->style == LOOK_FOX) {
         /* A narrow pale muzzle with a dark nose; the mouth sits under the nose. */

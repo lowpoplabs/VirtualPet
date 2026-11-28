@@ -106,6 +106,7 @@ typedef struct {
     uint16_t recent[RIDE_SCANS][RIDE_PRINTS];
     uint8_t fast;   /* scans in a row at a ride's speed, where the speed is known */
     uint8_t slow;   /* scans since then that were not */
+    uint8_t tower;  /* the tower in use changed since the last scan: see pet_ride_tower() */
 } pet_ride_t;
 
 /*
@@ -115,6 +116,15 @@ typedef struct {
  * last few scans. Returns true while it is riding.
  */
 bool pet_ride_scan(pet_ride_t *r, bool carried, const uint16_t *prints, int heard, int *same);
+
+/*
+ * For a platform that hears towers: the tower in use is not the one it was
+ * (hearing_cycle_t.tower_changed). Call it before the scan's
+ * pet_travel_scan() or pet_ride_scan(). It keeps a ride that is under way
+ * alive through a scan that heard no networks, along an empty road. It
+ * never starts one: a device at rest changes tower now and then.
+ */
+void pet_ride_tower(pet_ride_t *r);
 
 /* True from the first scan of networks going by: worth looking again soon. */
 bool pet_ride_passing(const pet_ride_t *r);

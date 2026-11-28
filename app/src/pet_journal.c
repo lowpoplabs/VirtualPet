@@ -182,6 +182,10 @@ static const char *a_food(food_type_t type)
     case FOOD_BLE_TV:       return "a TV";
     case FOOD_BLE_SPEAKER:  return "a speaker";
     case FOOD_BLE_CAR:      return "a car";
+    case FOOD_TOWER_FAR:    return "a far-off tower";
+    case FOOD_TOWER_CITY:   return "a city tower";
+    case FOOD_TOWER_RARE:   return "a rare tower";
+    case FOOD_TOWER_IN_USE: return "the tower it was using";
     default:                return "something";
     }
 }

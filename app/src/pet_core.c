@@ -67,10 +67,21 @@ pet_tuning_t pet_tuning_default(void)
         .cheerful_play = 1.3f,
         .cheerful_grumble = 0.5f,
         .favourite_weight = 5.0f,
+        .lookout_min_share = 0.30f,
     };
 }
 
 static uint32_t sat_add(uint32_t a, uint32_t b);
+
+/* Towers this pet has eaten, of every sort. */
+static uint32_t towers_eaten(const pet_t *pet)
+{
+    uint32_t n = 0;
+    for (int i = FOOD_FIRST_TOWER; i < FOOD_TYPE_COUNT; i++) {
+        n = sat_add(n, pet->tasted[i]);
+    }
+    return n;
+}
 
 static uint32_t next_random(pet_t *pet)
 {
@@ -257,6 +268,7 @@ bool pet_retire(pet_t *pet, uint32_t seed)
     farm.forms |= (uint16_t)(1u << pet->form);
     farm.walked_m = sat_add(farm.walked_m, pet->walked_m);  /* its miles stay counted */
     farm.rode_m = sat_add(farm.rode_m, pet->rode_m);
+    farm.towers = sat_add(farm.towers, towers_eaten(pet));  /* and so do its towers */
     const pet_tuning_t tune = pet->tune;
     const pet_places_t places = pet->places;
     uint32_t badges = pet->badges, new_badges = pet->new_badges, now = pet->now;
@@ -460,6 +472,9 @@ static void pick_craving(pet_t *pet)
         for (int i = 0; i < FOOD_TYPE_COUNT; i++) {
             if (i == FOOD_BLE_UNKNOWN || pet->eaten_today[i] > 0) {
                 continue;
+            }
+            if (food_is_tower((food_type_t)i) && !pet_hears_towers()) {
+                continue;       /* nothing here could ever meet it */
             }
             if ((pet->tasted[i] == 0) == want_new) {
                 pool[n++] = (food_type_t)i;
@@ -666,6 +681,36 @@ int pet_distance_tier_for(bool riding, uint32_t metres)
     return tier;
 }
 
+uint32_t pet_towers_total(const pet_t *pet)
+{
+    return pet->away ? pet->farm.towers : sat_add(pet->farm.towers, towers_eaten(pet));
+}
+
+int pet_tower_goal(int tier)
+{
+    static const int16_t GOAL[PLACE_TIER_MAX] = {100, 1000, 5000};
+    return tier >= 1 && tier <= PLACE_TIER_MAX ? GOAL[tier - 1] : 0;
+}
+
+int pet_tower_tier_for(uint32_t towers)
+{
+    int tier = 0;
+    while (tier < PLACE_TIER_MAX && towers >= (uint32_t)pet_tower_goal(tier + 1)) {
+        tier++;
+    }
+    return tier;
+}
+
+bool pet_tower_check(pet_t *pet)
+{
+    int tier = pet_tower_tier_for(pet_towers_total(pet));
+    if (tier <= pet->farm.tower_tier) {
+        return false;
+    }
+    pet->farm.tower_tier = (uint8_t)tier;
+    return true;
+}
+
 bool pet_distance_check(pet_t *pet)
 {
     int walk = pet_distance_tier_for(false, pet_distance_total(pet, false));
@@ -703,6 +748,10 @@ uint32_t pet_scan(pet_t *pet, const pet_scan_t *scan, place_kind_t *badge_kind)
     }
     if (scan->motion == 3) {
         pet->today.flags |= DAY_RODE;
+    }
+    if (pet_tower_check(pet)) {     /* the towers this scan heard were fed before it */
+        pet->today.flags |= DAY_BADGE_PLACE;
+        ev |= PET_EV_TOWERS;
     }
     /* Lying still it went nowhere, whatever a wandering position says. */
     if (scan->motion >= 2 && scan->moved_m > 0 && scan->moved_m <= PET_MOVED_MAX_M) {
@@ -762,6 +811,10 @@ const char *pet_craving_text(const pet_t *pet)
     case FOOD_BLE_SPEAKER:  return "wants something musical";
     case FOOD_BLE_TRACKER:  return "wants something lost";
     case FOOD_BLE_TV:       return "wants something flickery";
+    case FOOD_TOWER_FAR:    return "wants something from far off";
+    case FOOD_TOWER_CITY:   return "wants something from town";
+    case FOOD_TOWER_RARE:   return "wants something tall and rare";
+    case FOOD_TOWER_IN_USE: return "wants a tower of its own";
     default:                return "";
     }
 }

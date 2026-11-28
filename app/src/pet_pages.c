@@ -14,10 +14,7 @@
 #define PAGE_BOTTOM  30     /* clear of the rounded corners */
 #define PAGE_SIDE    34
 
-static const uint32_t GROUP_COLOR[GROUP_COUNT] = {
-    [GROUP_NETWORKS] = 0x6FA8FF, [GROUP_SCAVENGE] = 0xFFB454, [GROUP_MUSIC] = 0xE58CF2,
-    [GROUP_CARS] = 0xFF6B6B,     [GROUP_GADGETS] = 0x8CF2B0,  [GROUP_OTHER] = 0x7A8494,
-};
+#define GROUP_COLOR(g) pet_group_color((pet_group_t)(g))
 
 static const pet_pages_host_t *s_host;
 static lv_obj_t *s_screen;
@@ -245,7 +242,7 @@ static void build_diet(void)
                 h = 3;
             }
             y -= h;
-            lv_obj_t *seg = filled(chart, 26, h - 1, GROUP_COLOR[g], 3);
+            lv_obj_t *seg = filled(chart, 26, h - 1, GROUP_COLOR(g), 3);
             lv_obj_set_pos(seg, x, y < 0 ? 0 : y);
         }
         if (day_total(d) == 0) {
@@ -262,10 +259,13 @@ static void build_diet(void)
     lv_obj_set_style_pad_column(key, 6, 0);
     lv_obj_set_style_pad_row(key, 4, 0);
     for (int g = 0; g < GROUP_COUNT; g++) {
+        if (g == GROUP_TOWERS && pet_dex_size(pet) == FOOD_RADIO_COUNT) {
+            continue;       /* no towers here, and none ever eaten: nothing to explain */
+        }
         /* Dot and name travel together when the line wraps. */
         lv_obj_t *item = box(key, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
         lv_obj_set_style_margin_right(item, 8, 0);
-        lv_obj_align(filled(item, 10, 10, GROUP_COLOR[g], 5), LV_ALIGN_LEFT_MID, 0, 0);
+        lv_obj_align(filled(item, 10, 10, GROUP_COLOR(g), 5), LV_ALIGN_LEFT_MID, 0, 0);
         lv_obj_align(text(item, pet_group_name((pet_group_t)g), COLOR_TEXT, false), LV_ALIGN_LEFT_MID, 16, 0);
     }
     if (pet_app_line(PET_LINE_MISSING, buf, sizeof(buf))) {
@@ -496,22 +496,19 @@ static void build_dex(void)
     const pet_t *pet = s_host->pet;
     lv_obj_t *body = page_begin(LV_SYMBOL_LEFT "  Food-dex", true);
     char buf[48];
-    int tasted = 0;
-    for (int i = 0; i < FOOD_TYPE_COUNT; i++) {
-        tasted += pet->tasted[i] > 0;
-    }
-    snprintf(buf, sizeof(buf), "%d of %d tasted", tasted, FOOD_TYPE_COUNT);
-    para(body, buf, tasted == FOOD_TYPE_COUNT ? COLOR_ACCENT : COLOR_DIM);
+    int tasted = pet_dex_tasted(pet), size = pet_dex_size(pet);
+    snprintf(buf, sizeof(buf), "%d of %d tasted", tasted, size);
+    para(body, buf, tasted == size ? COLOR_ACCENT : COLOR_DIM);
 
-    for (int i = 0; i < FOOD_TYPE_COUNT; i++) {
-        if (i == 0 || i == FOOD_FIRST_BLE) {
+    for (int i = 0; i < size; i++) {
+        if (i == 0 || i == FOOD_FIRST_BLE || i == FOOD_FIRST_TOWER) {
             gap(body, 2);
-            text(body, i == 0 ? "Wi-Fi" : "Bluetooth", COLOR_TEXT, true);
+            text(body, i == 0 ? "Wi-Fi" : (i == FOOD_FIRST_BLE ? "Bluetooth" : "Towers"), COLOR_TEXT, true);
         }
         bool known = pet->tasted[i] > 0;
         lv_obj_t *line = row(body, tx(24));
         lv_obj_t *dot = filled(line, 14, 14,
-                               known ? GROUP_COLOR[pet_food_group((food_type_t)i)] : 0x232830, 7);
+                               known ? GROUP_COLOR(pet_food_group((food_type_t)i)) : 0x232830, 7);
         lv_obj_align(dot, LV_ALIGN_LEFT_MID, 0, 0);
         /* Not yet eaten: a shadow where the food will go. */
         lv_obj_align(text(line, known ? food_label((food_type_t)i) : "? ? ?",
@@ -558,8 +555,8 @@ static void build_badges(void)
         earned += pet->places.kind[k].count > 0;
     }
     earned += pet->places.offgrid_tier > 0;
-    earned += (pet->farm.walk_tier > 0) + (pet->farm.ride_tier > 0);
-    snprintf(buf, sizeof(buf), "%d of %d earned", earned, BADGE_COUNT + PLACE_KIND_COUNT + 1 + 2);
+    earned += (pet->farm.walk_tier > 0) + (pet->farm.ride_tier > 0) + (pet->farm.tower_tier > 0);
+    snprintf(buf, sizeof(buf), "%d of %d earned", earned, PET_BADGES_IN_ALL);
     para(body, buf, COLOR_DIM);
 
     /* Earned ones first. */
@@ -625,6 +622,31 @@ static void build_badges(void)
     gap(body, 4);
     para(body, "On foot: 10, 50 and 200 miles. Riding: 100, 1,000 and 5,000. All your pets count "
                "together. Only the distance is kept, never where.", COLOR_DIM);
+
+    /* Towers eaten: all the owner's pets together, where a device can hear them. */
+    gap(body, 6);
+    text(body, "Towers", COLOR_TEXT, true);
+    {
+        int tier = pet->farm.tower_tier;
+        unsigned long towers = (unsigned long)pet_towers_total(pet);
+        if (!tier && towers == 0) {
+            snprintf(buf, sizeof(buf), "eat %d phone towers", pet_tower_goal(1));
+        } else if (!tier) {
+            snprintf(buf, sizeof(buf), "%lu of %d towers", towers, pet_tower_goal(1));
+        } else {
+            snprintf(buf, sizeof(buf), "%s, %lu so far", place_tier_name(tier), towers);
+        }
+        lv_obj_t *mark = badge_row(body, TIER_COLOR[tier], "Towers", tier ? COLOR_TEXT : COLOR_DIM, buf);
+        if (tier) {
+            lv_obj_center(text(mark, LV_SYMBOL_OK, 0x10141A, false));
+        }
+    }
+    gap(body, 4);
+    para(body, pet_hears_towers()
+                   ? "Silver at 1,000, gold at 5,000. All your pets count together. Only the count is "
+                     "kept, never which towers."
+                   : "This device cannot hear phone towers. A pet that lives on a phone for a while "
+                     "can earn the tower badges and bring them back.", COLOR_DIM);
 }
 
 /* ---- Places ------------------------------------------------------------- */
@@ -791,7 +813,7 @@ static lv_obj_t *s_favourite_label;
 static void favourite_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
-    pet_app_set_favourite((s_host->pet->favourite + 1) % (PET_FAVOURITE_MAX + 1));
+    pet_app_set_favourite(pet_favourite_next(s_host->pet));
     char buf[32];
     pet_app_line(PET_LINE_FAVOURITE, buf, sizeof(buf));
     lv_label_set_text(s_favourite_label, buf);

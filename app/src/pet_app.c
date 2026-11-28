@@ -177,7 +177,7 @@ static const struct {
     {STAGE_JUVENILE, FORM_GRAZER}, {STAGE_JUVENILE, FORM_HUNTER},
     {STAGE_ADULT, FORM_HOMEBODY}, {STAGE_ADULT, FORM_ROAMER},  {STAGE_ADULT, FORM_SCAVENGER},
     {STAGE_ADULT, FORM_SINGER},   {STAGE_ADULT, FORM_RACER},   {STAGE_ADULT, FORM_GLOWBUG},
-    {STAGE_ADULT, FORM_PRISM},
+    {STAGE_ADULT, FORM_PRISM},    {STAGE_ADULT, FORM_LOOKOUT},
 };
 #define PREVIEW_COUNT ((int)(sizeof(PREVIEW) / sizeof(PREVIEW[0])))
 
@@ -514,6 +514,11 @@ uint32_t pet_app_scan(const pet_scan_t *scan)
     place_kind_t kind = PLACE_KIND_COUNT;
     uint8_t walk_tier = s_pet.farm.walk_tier;
     uint32_t ev = pet_scan(&s_pet, scan, &kind);
+    if (ev & PET_EV_TOWERS) {
+        char towers[48];
+        snprintf(towers, sizeof(towers), "badge: Towers (%s)", place_tier_name(s_pet.farm.tower_tier));
+        place_news(towers, true);
+    }
     changed();
     char line[48], label[HABITAT_NAME_MAX + 4];
     if (ev & PLACE_EV_BADGE) {
@@ -540,7 +545,7 @@ uint32_t pet_app_scan(const pet_scan_t *scan)
         }
         place_news(line, false);
     }
-    if (ev & (PLACE_EV_BADGE | PLACE_EV_OFFGRID | PLACE_EV_NEW | PET_EV_DISTANCE)) {
+    if (ev & (PLACE_EV_BADGE | PLACE_EV_OFFGRID | PLACE_EV_NEW | PET_EV_DISTANCE | PET_EV_TOWERS)) {
         pet_app_save_now();
     }
     return ev;
@@ -943,7 +948,7 @@ void pet_app_rename(const char *name)
 
 bool pet_app_set_favourite(int favourite)
 {
-    if (!s_hal || favourite < 0 || favourite > PET_FAVOURITE_MAX || s_pet.stage >= STAGE_ADULT) {
+    if (!s_hal || !pet_favourite_ok(&s_pet, favourite) || s_pet.stage >= STAGE_ADULT) {
         return false;
     }
     s_pet.favourite = (uint8_t)favourite;
@@ -1666,6 +1671,7 @@ const char *pet_app_config_warning(void)
 void pet_app_start(const pet_hal_t *hal)
 {
     s_hal = hal;
+    pet_hears_towers_set(hal->hears_towers);
     uint32_t now = hal->now_s();
     config_load();
     /* The settings first: the Life speed chosen there is the speed the pet wakes at. */

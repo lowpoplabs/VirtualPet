@@ -80,6 +80,9 @@ typedef struct {
 
     /* How many times over the owner's pick of favourite food counts toward the form. */
     float favourite_weight;
+
+    /* Lookout: towers are at least this share of the diet, as the form sees it. */
+    float lookout_min_share;
 } pet_tuning_t;
 
 pet_tuning_t pet_tuning_default(void);
@@ -136,7 +139,8 @@ typedef enum {
     FORM_RACER,         /* Hunter adult: cars */
     FORM_GLOWBUG,       /* Hunter adult: phones and wearables */
     FORM_PRISM,         /* special: balanced across everything */
-    FORM_COUNT,
+    FORM_LOOKOUT,       /* special: a good share of its diet was phone towers */
+    FORM_COUNT,         /* new forms are only ever added at the end: saves and parcels keep them by number */
 } pet_form_t;
 
 /* The food groups that evolution weighs against each other. */
@@ -147,7 +151,8 @@ typedef enum {
     GROUP_CARS,         /* cars, over Bluetooth or by their Wi-Fi */
     GROUP_GADGETS,      /* phones, watches */
     GROUP_OTHER,        /* crumbs, trackers, TVs: food, but no form of their own */
-    GROUP_COUNT,
+    GROUP_TOWERS,       /* mobile phone towers, where a device can hear them */
+    GROUP_COUNT,        /* new groups are only ever added at the end: the save keeps them by number */
 } pet_group_t;
 
 /*
@@ -200,6 +205,8 @@ typedef enum {
     BADGE_ALL_FORMS,        /* each of the six ordinary adult forms retired */
     BADGE_GEN_5,            /* the fifth generation */
     BADGE_MOVED,            /* a pet moved from one device to another */
+    BADGE_FIRST_TOWER,      /* a first mobile phone tower eaten */
+    BADGE_ALL_TOWERS,       /* every tower food tasted by one pet */
     BADGE_COUNT,
 } pet_badge_t;
 
@@ -233,6 +240,13 @@ typedef struct {
      */
     uint32_t walked_m, rode_m;
     uint8_t walk_tier, ride_tier;
+    /*
+     * Towers the retired pets ate between them, and the badge for towers
+     * eaten, tiered like the distance ones. A count only: which towers is
+     * never kept, so the same tower on another day counts again.
+     */
+    uint32_t towers;
+    uint8_t tower_tier;
 } pet_farm_t;
 
 typedef struct {
@@ -348,6 +362,24 @@ int pet_distance_goal_miles(bool riding, int tier);
 /* Raises the two badges to what the totals have earned. True if either went up. */
 bool pet_distance_check(pet_t *pet);
 
+/*
+ * The towers badge: bronze at 100 towers eaten, silver at 1,000, gold at
+ * 5,000, all the owner's pets together.
+ */
+#define PET_EV_TOWERS 0x200     /* from pet_scan(): the towers badge went up */
+uint32_t pet_towers_total(const pet_t *pet);
+int pet_tower_tier_for(uint32_t towers);
+int pet_tower_goal(int tier);
+/* Raises the badge to what the total has earned. True if it went up. */
+bool pet_tower_check(pet_t *pet);
+
+/*
+ * Every badge there is, as the Badges page counts them: the plain ones, a
+ * place badge for each kind of place, off the grid, the two for distance,
+ * and towers eaten.
+ */
+#define PET_BADGES_IN_ALL (BADGE_COUNT + PLACE_KIND_COUNT + 1 + 2 + 1)
+
 /* More than this in one scan is a mistake, not a journey: an airliner for a quarter of an hour is 225 km. */
 #define PET_MOVED_MAX_M 300000.0f
 
@@ -358,7 +390,15 @@ bool pet_distance_check(pet_t *pet);
  */
 uint64_t pet_proof(const pet_t *pet, uint64_t nonce, uint32_t hops, uint32_t meals);
 
-#define PET_FAVOURITE_MAX GROUP_OTHER   /* the largest value pet_t.favourite takes */
+/*
+ * pet_t.favourite: 0 for none, 1 to PET_FAVOURITE_MAX for the five
+ * ordinary groups, or PET_FAVOURITE_TOWERS. Towers are offered only where
+ * the device hears them, or to a pet that has eaten one somewhere else.
+ */
+#define PET_FAVOURITE_MAX    GROUP_OTHER
+#define PET_FAVOURITE_TOWERS (GROUP_TOWERS + 1)
+bool pet_favourite_ok(const pet_t *pet, int favourite);
+int pet_favourite_next(const pet_t *pet);       /* the one after the pet's own, round to none */
 
 void pet_init(pet_t *pet, const pet_tuning_t *tune, uint32_t now, uint32_t seed);
 
@@ -436,6 +476,23 @@ void pet_growth_progress(const pet_t *pet, float *time_done, float *meals_done);
 /* Which group a food belongs to, and the group's short name ("music"). */
 pet_group_t pet_food_group(food_type_t type);
 const char *pet_group_name(pet_group_t group);
+/* The group's colour on the diet chart and the food-dex, as 0xRRGGBB. */
+uint32_t pet_group_color(pet_group_t group);
+
+/*
+ * Whether this device can hear towers at all. A watch cannot; a phone
+ * can, and says so once at start-up. Where it cannot, the pet never
+ * craves a tower, is never told towers have gone missing, and its
+ * food-dex is the Wi-Fi and Bluetooth foods alone, unless it has eaten a
+ * tower somewhere else (a pet's food comes with it when it moves).
+ * Not saved: it is about the device, not the pet.
+ */
+void pet_hears_towers_set(bool can);
+bool pet_hears_towers(void);
+
+/* How many foods this pet's food-dex has room for, and how many it has tasted of them. */
+int pet_dex_size(const pet_t *pet);
+int pet_dex_tasted(const pet_t *pet);
 
 /*
  * Changes the speed of growth without ageing the pet: its age and its

@@ -181,6 +181,44 @@ bool hearing_device(pet_hearing_t *h, const heard_device_t *d, uint32_t now_s, f
     return true;
 }
 
+#define TOWER_ID_MAX 40     /* bytes of a tower's identity that tell it apart; more are not looked at */
+
+heard_t hearing_tower(pet_hearing_t *h, const heard_tower_t *t, uint32_t now_s, food_event_t *ev)
+{
+    begin_event(ev, t->rssi, "");
+    h->cycle.tower_seen++;
+    ev->type = food_classify_tower(t->kind, t->band, t->mhz, t->in_use);
+    snprintf(ev->detail, sizeof(ev->detail), "g=%u b=%u%s", (unsigned)t->kind, (unsigned)t->band,
+             t->in_use ? " use" : " near");
+
+    /* Marked as a tower, so that none can be taken for a network's address. */
+    uint8_t id[1 + TOWER_ID_MAX + 4] = {'T'};
+    size_t len = t->id && t->id_len ? (t->id_len < TOWER_ID_MAX ? t->id_len : TOWER_ID_MAX) : 0;
+    if (len) {
+        memcpy(&id[1], t->id, len);
+    }
+    len++;
+    if (t->in_use) {
+        uint32_t hash = h->tally_salt;
+        for (size_t i = 0; i < len; i++) {
+            hash = (hash ^ id[i]) * 16777619u;
+        }
+        hash |= 1;
+        h->cycle.tower_changed = h->cycle.tower_changed || (h->tower_in_use != 0 && h->tower_in_use != hash);
+        h->tower_in_use = hash;
+    } else {
+        id[0] = 't';
+        memcpy(&id[len], &h->tower_in_use, 4);     /* as heard beside the one in use */
+        len += 4;
+    }
+    if (seen_recently(&h->seen, id, len, now_s, REGROW_S)) {
+        return HEARD_OLD;
+    }
+    h->cycle.tower_new++;
+    ev->value = food_value(ev->type, h->random());
+    return HEARD_EATEN;
+}
+
 const hearing_cycle_t *hearing_end(pet_hearing_t *h, const pet_scan_t **scan)
 {
     h->cycle.prints = h->scan.prints;

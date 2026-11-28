@@ -343,6 +343,55 @@ food_type_t food_classify_ble(const ble_sighting_t *s)
     return FOOD_BLE_UNKNOWN;
 }
 
+/*
+ * Bands whose towers send below 1 GHz, and at 3 GHz and above; every other
+ * band lies between. LTE numbers, which the third generation shares as far
+ * as it goes, and then the fifth generation's. Checked in 2026 against the
+ * band tables of 3GPP TS 36.101 and TS 38.101-1 as published (release 19).
+ * No band lies across either line. A band added since is taken for one in
+ * between until it is listed here.
+ */
+static const uint16_t LTE_FAR[] = {5, 6, 8, 12, 13, 14, 17, 18, 19, 20, 26, 27, 28, 29, 31, 44, 67, 68,
+                                   71, 72, 73, 85, 87, 88, 103, 106, 107, 108, 112, 113};
+static const uint16_t LTE_RARE[] = {22, 42, 43, 46, 47, 48, 49, 52};
+static const uint16_t NR_FAR[] = {5, 8, 12, 13, 14, 18, 20, 26, 28, 29, 31, 67, 68, 71, 72, 85, 87, 88,
+                                  100, 105, 106};
+static const uint16_t NR_RARE[] = {46, 47, 48, 77, 78, 79, 96, 102, 104};
+
+static bool band_in(const uint16_t *list, size_t n, uint32_t band)
+{
+    for (size_t i = 0; i < n; i++) {
+        if (list[i] == band) {
+            return true;
+        }
+    }
+    return false;
+}
+#define BAND_IN(list, band) band_in(list, sizeof(list) / sizeof(list[0]), band)
+
+food_type_t food_classify_tower(uint8_t kind, uint32_t band, uint32_t mhz, bool in_use)
+{
+    if (in_use) {
+        return FOOD_TOWER_IN_USE;
+    }
+    if (mhz > 0) {
+        return mhz < 1000 ? FOOD_TOWER_FAR : (mhz < 3000 ? FOOD_TOWER_CITY : FOOD_TOWER_RARE);
+    }
+    if (band == 0 || kind < 3 || kind > 5) {
+        return FOOD_TOWER_FAR;      /* nothing to go on (the second generation numbers no bands) */
+    }
+    if (kind == 5) {
+        if (band >= 257 || BAND_IN(NR_RARE, band)) {
+            return FOOD_TOWER_RARE; /* from 257 up they are the millimetre bands */
+        }
+        return BAND_IN(NR_FAR, band) ? FOOD_TOWER_FAR : FOOD_TOWER_CITY;
+    }
+    if (BAND_IN(LTE_RARE, band)) {
+        return FOOD_TOWER_RARE;
+    }
+    return BAND_IN(LTE_FAR, band) ? FOOD_TOWER_FAR : FOOD_TOWER_CITY;
+}
+
 const char *food_label(food_type_t type)
 {
     switch (type) {
@@ -361,6 +410,10 @@ const char *food_label(food_type_t type)
     case FOOD_BLE_TV:       return "tv";
     case FOOD_BLE_SPEAKER:  return "speaker";
     case FOOD_BLE_CAR:      return "car";
+    case FOOD_TOWER_FAR:    return "far tower";
+    case FOOD_TOWER_CITY:   return "city tower";
+    case FOOD_TOWER_RARE:   return "rare tower";
+    case FOOD_TOWER_IN_USE: return "tower in use";
     default:                return "?";
     }
 }
@@ -394,6 +447,16 @@ food_values_t food_values_default(void)
             [FOOD_BLE_TV] = 2,
             [FOOD_BLE_SPEAKER] = 3,
             [FOOD_BLE_CAR] = 5,
+            /*
+             * Towers. First guesses: a day at home hears a handful and a
+             * drive a few dozen, and a food eaten again in a day is worth
+             * half each time, so these count for about as much as plain
+             * networks do. To be set from a walk and a second place.
+             */
+            [FOOD_TOWER_FAR] = 1,
+            [FOOD_TOWER_CITY] = 1,
+            [FOOD_TOWER_RARE] = 4,
+            [FOOD_TOWER_IN_USE] = 2,
         },
         /* Day 1 log: hidden networks are half of all Wi-Fi, so most are plain; 1 in 20 is a treat. */
         .hidden_treat = 5,

@@ -185,6 +185,32 @@ int main(void)
     CHECK(food_from_label("nonsense") == FOOD_TYPE_COUNT, "unknown label");
     CHECK(food_is_ble(FOOD_BLE_CAR) && !food_is_ble(FOOD_WIFI_CAR), "group split");
 
+    /* Towers: by how far the band carries, and the one in use is its own food. */
+    CHECK(food_is_tower(FOOD_TOWER_FAR) && !food_is_ble(FOOD_TOWER_FAR) && !food_is_tower(FOOD_BLE_CAR) &&
+          FOOD_RADIO_COUNT == 15, "towers come after the fifteen Wi-Fi and Bluetooth foods");
+    CHECK(food_classify_tower(4, 13, 0, false) == FOOD_TOWER_FAR &&
+          food_classify_tower(4, 5, 0, false) == FOOD_TOWER_FAR &&
+          food_classify_tower(4, 71, 0, false) == FOOD_TOWER_FAR, "the long-reach bands are far towers");
+    CHECK(food_classify_tower(4, 4, 0, false) == FOOD_TOWER_CITY &&
+          food_classify_tower(4, 66, 0, false) == FOOD_TOWER_CITY &&
+          food_classify_tower(4, 41, 0, false) == FOOD_TOWER_CITY, "the bands between are city towers");
+    CHECK(food_classify_tower(4, 48, 0, false) == FOOD_TOWER_RARE &&
+          food_classify_tower(5, 77, 0, false) == FOOD_TOWER_RARE &&
+          food_classify_tower(5, 260, 0, false) == FOOD_TOWER_RARE, "3 GHz and up is rare");
+    CHECK(food_classify_tower(5, 71, 0, false) == FOOD_TOWER_FAR &&
+          food_classify_tower(5, 41, 0, false) == FOOD_TOWER_CITY &&
+          food_classify_tower(3, 5, 0, false) == FOOD_TOWER_FAR &&
+          food_classify_tower(3, 1, 0, false) == FOOD_TOWER_CITY, "the fifth generation and the third likewise");
+    CHECK(food_classify_tower(4, 48, 0, true) == FOOD_TOWER_IN_USE &&
+          food_classify_tower(0, 0, 0, true) == FOOD_TOWER_IN_USE, "the tower in use is its own food, whatever its band");
+    CHECK(food_classify_tower(2, 0, 900, false) == FOOD_TOWER_FAR &&
+          food_classify_tower(2, 0, 1800, false) == FOOD_TOWER_CITY &&
+          food_classify_tower(4, 13, 3600, false) == FOOD_TOWER_RARE, "a known frequency decides");
+    CHECK(food_classify_tower(0, 0, 0, false) == FOOD_TOWER_FAR &&
+          food_classify_tower(2, 0, 0, false) == FOOD_TOWER_FAR, "with nothing to go on it is the commonest sort");
+    CHECK(food_from_label("tower in use") == FOOD_TOWER_IN_USE && food_value(FOOD_TOWER_IN_USE, 0) >
+          food_value(FOOD_TOWER_FAR, 0), "the one in use is worth more than a neighbour");
+
     /* Seen list */
     {
         static seen_list_t list;

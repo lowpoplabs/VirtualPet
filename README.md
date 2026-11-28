@@ -9,7 +9,7 @@ they connect to each other over Bluetooth to move a pet and bring your farm
 level. It connects to nothing else, ever, and the listening itself never
 connects or pairs: Wi-Fi scans are passive, and Bluetooth scans only ask
 nearby devices for their name. What
-it eats decides which of seven animals it grows into over about twelve weeks;
+it eats decides which of eight animals it grows into over about twelve weeks;
 then it retires to the farm and leaves an egg. The project is Baandwidth Farms
 (two a's: it is a pun on "baa"); each owner names their own pet. The
 repository and the firmware are still called VirtualPet. The design is in
@@ -451,9 +451,25 @@ Car Wi-Fi counts with the cars, not with the hotspots: it is in the cars
 group on the diet chart, weighs on the Hunter's side of the Grazer or
 Hunter choice, and leads to the Racer along with cars heard over Bluetooth.
 
+Phone towers are food too, on a device that hears them (`hears_towers`
+in `pet_hal_t`; the watch does not, a phone does). There are four tower
+foods in a group of their own: far (bands under 1 GHz), city (1 to 3
+GHz), rare (3 GHz and up) and the tower in use, whatever its band.
+`food_classify_tower()` holds the band table and `hearing_tower()` takes
+a tower in; nothing that could tell two towers apart is saved or logged.
+A pet keeps the towers it ate when it moves to a watch, where it never
+craves one and is never told they are missing. Prism, Grazer or Hunter,
+and the three food-dex badges leave towers out, so they are the same on
+every device. Three badges are for towers: the first one eaten, all four
+foods tasted by one pet, and towers eaten by all pets together at 100,
+1,000 and 5,000. A pet whose diet is at least 30% towers
+(`lookout_min_share` in `tuning.txt`) grows into the Lookout, from a
+Grazer or a Hunter alike, unless it is also a Prism, which comes first.
+
 Favourite food: while the pet is still growing, a button on its card
 ("Favourite: none") lets the owner pick one food group: networks,
-hotspots, music, cars or phones. Food of that group counts five times
+hotspots, music, cars or phones, and towers where the device hears them
+or the pet has eaten one. Food of that group counts five times
 over (`favourite_weight` in `tuning.txt`) when the form is decided, and
 for nothing else: meals, mood, the diet chart and Prism all see the real
 diet. It is there for places that are nearly all Wi-Fi or nearly all
@@ -468,8 +484,8 @@ plan first had it: the hatchling's look is the style, and each form is
 being designed one at a time in it. The animals are the adult forms. A
 juvenile is an older hatchling: bigger, its green warming toward the
 Wi-Fi line (Grazer) or cooling toward the Bluetooth line (Hunter). Wi-Fi
-adults have antennae and Bluetooth adults have ears; the Prism has both.
-All seven adults have their looks. The Wi-Fi line is complete: the
+adults have antennae and Bluetooth adults have ears; the Prism and the
+Lookout have both. All eight adults have their looks. The Wi-Fi line is complete: the
 Homebody is a highland cow with antennae for horns and a shaggy fringe,
 the Roamer is a monarch butterfly whose wings slowly beat, and the
 Scavenger is a coral crab with blue pincers that snap and wave. On the
@@ -480,7 +496,9 @@ Glowbug is a periwinkle dumbo octopus whose ears are the two fins on its
 head, with spots and a belly that pulse with light. The Prism, for a
 balanced diet, is a unicorn: ears, a horn that is its one antenna, and a
 rainbow mane and tail, with a body colour that drifts through the
-rainbow.
+rainbow. The Lookout, for a diet of phone towers, is a sandy giraffe
+with chestnut patches, ears out to the sides, a thin tufted tail, and
+two short horns that are its antennae.
 
 ### Retirement and the farm
 

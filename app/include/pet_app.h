@@ -195,6 +195,13 @@ typedef struct {
      * works with or without pet_only.
      */
     void (*notice)(pet_notice_t what, const char *text);
+    /*
+     * This device can hear mobile phone towers and hands them to
+     * hearing_tower() (pet_hearing.h). Where it is false the pet never
+     * craves a tower and is never told towers are missing. See
+     * pet_hears_towers_set() in pet_core.h, which this sets.
+     */
+    bool hears_towers;
 } pet_hal_t;
 
 /*

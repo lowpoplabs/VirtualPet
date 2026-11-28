@@ -4,6 +4,52 @@ All notable changes to Baandwidth Farms (a virtual pet that eats the Wi-Fi and B
 hears nearby, by LowPopLabs). The version is the firmware's, in `firmware/version.txt`; the
 simulator, the site and the release zip carry the same number.
 
+## 0.4.19 - 2026-11-28
+
+Phone towers become food, for a pet on a device that hears them. The watch hears none,
+so this release changes little on a watch by itself: it is here so that a pet can move
+between a watch and a phone that feeds it towers, and bring back what it earned. The
+Android app that hears towers is still not released.
+
+**This version writes a newer save.** It reads every older save and parcel. A watch on
+0.4.18 or earlier cannot read a save from this one, so do not go back to an older
+firmware without first moving the pet somewhere else.
+
+### Added
+- **Four tower foods,** in a food group of their own: far tower, city tower, rare tower
+  and tower in use. A tower is eaten once a day like any other food. Nothing that could
+  tell one tower from another is saved or logged.
+- **The Lookout,** an eighth animal. A pet grows into it when towers are about a third
+  of its diet, whether it was a Grazer or a Hunter. A diet that fits both a Prism and a
+  Lookout makes a Prism.
+- **Three tower badges:** "Signal bars" for the first tower, "Tower gourmet" for a pet
+  that tastes all four, and "Towers" at 100, 1,000 and 5,000 eaten by all your pets
+  together. There are now 39 badges. A visit brings them to a watch.
+- **Towers as a favourite food,** where the device hears towers or the pet has already
+  eaten one.
+
+### Changed
+- **On a watch, nothing asks for towers.** The pet never craves one, "none this week"
+  never lists them, and the food-dex stays at fifteen foods unless the pet ate a tower
+  while it lived on a phone.
+- **Prism, Grazer or Hunter, and the three food-dex badges leave towers out,** so they
+  are judged the same on every device.
+- The hidden preview of every animal has one more.
+
+### For developers
+- `hearing_tower()` and `heard_tower_t` take a tower in; `food_classify_tower()` holds
+  the band table; `pet_ride_tower()` keeps a ride alive through a scan with no networks.
+- `pet_hal_t` has a new last field, `hears_towers`.
+- `FORM_LOOKOUT`, `GROUP_TOWERS`, `BADGE_FIRST_TOWER`, `BADGE_ALL_TOWERS`,
+  `PET_EV_TOWERS`, `PET_BADGES_IN_ALL`, `PET_FAVOURITE_TOWERS`, `pet_favourite_ok()`,
+  `pet_favourite_next()`, `pet_group_color()`, `pet_dex_size()` and `pet_dex_tasted()`
+  are new in `pet_core.h`. `lookout_min_share` is new in `tuning.txt`.
+- The save is version 12. The parcel format is still 1: what is new travels at the end
+  of the collection, and a resident's form or favourite that an older build would not
+  know is written there as "none", with the true value after it.
+- `sim/kept_0418.h` holds a parcel and a save written by 0.4.18, which the exchange test
+  takes in on every run.
+
 ## 0.4.18 - 2026-11-27
 
 The exchange in 0.4.17 did not work against a phone: it had only been tested against

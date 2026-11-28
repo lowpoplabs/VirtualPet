@@ -175,6 +175,60 @@ int main(void)
         CHECK(name[0] == '\0', "no name is an empty one");
     }
 
+    /* ---- Towers ---- */
+    {
+        hearing_init(&h, 0xBEEF, fake_random);
+        hearing_begin(&h);
+        const uint8_t home[] = {3, 1, 0, 4, 1, 0, 0x12, 0x34, 0x56, 0x78};      /* a full identity */
+        const uint8_t away[] = {3, 1, 0, 4, 1, 0, 0x12, 0x34, 0x56, 0x79};
+        const uint8_t nbr[] = {0x01, 0x2C, 0x14, 0x82};                        /* a short number and a channel */
+        heard_tower_t use = {.id = home, .id_len = sizeof(home), .kind = 4, .rssi = -95, .in_use = true, .band = 13};
+        heard_tower_t near = {.id = nbr, .id_len = sizeof(nbr), .kind = 4, .rssi = -108, .band = 66};
+
+        CHECK(hearing_tower(&h, &use, 1000, &ev) == HEARD_EATEN && ev.type == FOOD_TOWER_IN_USE &&
+              ev.value == food_value(FOOD_TOWER_IN_USE, 0) && ev.rssi == -95, "the tower in use is a meal");
+        CHECK(ev.name[0] == 0 && strcmp(ev.detail, "g=4 b=13 use") == 0, "with no name, and nothing of who it is");
+        CHECK(hearing_tower(&h, &near, 1000, &ev) == HEARD_EATEN && ev.type == FOOD_TOWER_CITY &&
+              strcmp(ev.detail, "g=4 b=66 near") == 0, "and so is a neighbour, by its band");
+        const hearing_cycle_t *c = hearing_end(&h, NULL);
+        CHECK(c->tower_seen == 2 && c->tower_new == 2 && !c->tower_changed, "both counted; the first tower is no change");
+        CHECK(c->wifi_seen == 0 && c->ble_seen == 0 && c->prints == 0 && c->ride_prints == 0,
+              "towers are neither networks nor devices, and mark no place");
+
+        hearing_begin(&h);
+        CHECK(hearing_tower(&h, &use, 1300, &ev) == HEARD_OLD && hearing_tower(&h, &near, 1300, &ev) == HEARD_OLD,
+              "the same towers are not eaten twice in a day");
+        c = hearing_end(&h, NULL);
+        CHECK(c->tower_seen == 2 && c->tower_new == 0 && !c->tower_changed, "heard, not eaten, and still the same one in use");
+
+        /* Down the road: another tower in use, and a neighbour with the same short number. */
+        hearing_begin(&h);
+        use.id = away;
+        CHECK(hearing_tower(&h, &use, 1600, &ev) == HEARD_EATEN, "another tower in use is new");
+        CHECK(hearing_tower(&h, &near, 1600, &ev) == HEARD_EATEN,
+              "and a neighbour's short number, heard beside another tower, is another tower");
+        c = hearing_end(&h, NULL);
+        CHECK(c->tower_changed, "the tower in use changed");
+
+        hearing_begin(&h);
+        use.id = home;
+        CHECK(hearing_tower(&h, &use, 1900, &ev) == HEARD_OLD && hearing_tower(&h, &near, 1900, &ev) == HEARD_OLD,
+              "back again: both were eaten already");
+        CHECK(hearing_tower(&h, &use, 1000 + 24 * 3600 + 1, &ev) == HEARD_EATEN, "after a day it can be eaten again");
+
+        /* A tower is never taken for a network with the same bytes. */
+        hearing_init(&h, 0xBEEF, fake_random);
+        hearing_begin(&h);
+        const uint8_t six[6] = {0x02, 0x11, 0x22, 0x33, 0x44, 0x55};
+        heard_tower_t odd = {.id = six, .id_len = 6, .kind = 4, .rssi = -90, .in_use = true};
+        heard_network_t net = {.addr = six, .rssi = -60, .what = {.ssid = "Lantern", .sec = WIFI_SEC_SECURED}};
+        CHECK(hearing_tower(&h, &odd, 500, &ev) == HEARD_EATEN && hearing_network(&h, &net, 500, &ev) == HEARD_EATEN,
+              "a tower and a network with the same bytes are two things");
+        heard_tower_t none = {.kind = 0, .rssi = -100};
+        CHECK(hearing_tower(&h, &none, 500, &ev) == HEARD_EATEN && ev.type == FOOD_TOWER_FAR,
+              "a tower that says nothing of itself is still food");
+    }
+
     printf(failures ? "%d check(s) failed\n" : "all hearing checks passed\n", failures);
     return failures ? 1 : 0;
 }

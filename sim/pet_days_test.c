@@ -223,9 +223,9 @@ int main(void)
             uint32_t pet_crc32(const uint8_t *data, size_t len);
             uint32_t nine = 9;
             memcpy(buf + 4, &nine, 4);
-            uint32_t crc = pet_crc32(buf, n - 4 - 18);
-            memcpy(buf + n - 4 - 18, &crc, 4);
-            CHECK(pet_load(&back, NULL, buf, n - 18, t.now) && back.rode_m == 0 && back.walked_m == 0 &&
+            uint32_t crc = pet_crc32(buf, n - 4 - 23);  /* and less the towers, newer still */
+            memcpy(buf + n - 4 - 23, &crc, 4);
+            CHECK(pet_load(&back, NULL, buf, n - 23, t.now) && back.rode_m == 0 && back.walked_m == 0 &&
                   back.id == t.id && back.meals == t.meals,
                   "a save from before distances loads, as a pet that has gone nowhere");
         }
@@ -286,11 +286,91 @@ int main(void)
         }
         CHECK(pet_has_badge(&p, BADGE_ALL_WIFI) && !pet_has_badge(&p, BADGE_FULL_DEX),
               "every Wi-Fi food");
-        for (int i = FOOD_FIRST_BLE; i < FOOD_TYPE_COUNT; i++) {
+        for (int i = FOOD_FIRST_BLE; i < FOOD_RADIO_COUNT; i++) {
             meal(&p, (food_type_t)i, 1);
         }
         CHECK(pet_has_badge(&p, BADGE_ALL_BLUETOOTH) && pet_has_badge(&p, BADGE_FULL_DEX),
-              "and the whole food-dex");
+              "and the whole food-dex, with no tower eaten: a watch can earn it");
+
+        /* ---- Towers, on a device that hears none and on one that does ---- */
+        {
+            pet_hears_towers_set(false);
+            CHECK(pet_dex_size(&p) == FOOD_RADIO_COUNT && pet_dex_tasted(&p) == FOOD_RADIO_COUNT,
+                  "where no towers are heard the food-dex is the fifteen");
+            static pet_t w;
+            pet_init(&w, NULL, T0, 77);
+            bool craved_tower = false, craved = false;
+            for (int i = 0; i < 400; i++) {
+                w.craving = PET_NO_CRAVING;
+                w.next_craving = w.now;
+                pet_tick(&w, w.now + 600, NULL);
+                craved = craved || w.craving != PET_NO_CRAVING;
+                craved_tower = craved_tower || (w.craving != PET_NO_CRAVING && food_is_tower(w.craving));
+            }
+            CHECK(craved && !craved_tower, "and the pet never craves a tower");
+
+            pet_hears_towers_set(true);
+            CHECK(pet_dex_size(&p) == FOOD_TYPE_COUNT, "where they are heard the food-dex has room for them");
+            for (int i = 0; i < 400 && !craved_tower; i++) {
+                w.craving = PET_NO_CRAVING;
+                w.next_craving = w.now;
+                pet_tick(&w, w.now + 600, NULL);
+                craved_tower = w.craving != PET_NO_CRAVING && food_is_tower(w.craving);
+            }
+            CHECK(craved_tower && pet_craving_text(&w)[0], "and a tower can be craved, in words");
+
+            meal(&p, FOOD_TOWER_IN_USE, 2);
+            CHECK(p.today.group_pts[GROUP_TOWERS] > 0 && pet_food_group(FOOD_TOWER_RARE) == GROUP_TOWERS &&
+                  strcmp(pet_group_name(GROUP_TOWERS), "towers") == 0 && pet_group_color(GROUP_TOWERS) != 0,
+                  "a tower is food of a group of its own");
+            pet_hears_towers_set(false);
+            CHECK(pet_dex_size(&p) == FOOD_TYPE_COUNT && pet_dex_tasted(&p) == FOOD_RADIO_COUNT + 1,
+                  "a pet that ate a tower elsewhere keeps it in its food-dex here");
+
+            /* Badges: the first tower, every tower food, and towers eaten by all the pets together. */
+            CHECK(pet_has_badge(&p, BADGE_FIRST_TOWER) && !pet_has_badge(&p, BADGE_ALL_TOWERS),
+                  "the first tower is a badge");
+            meal(&p, FOOD_TOWER_FAR, 1);
+            meal(&p, FOOD_TOWER_CITY, 1);
+            CHECK(!pet_has_badge(&p, BADGE_ALL_TOWERS), "three of the four tower foods is not all of them");
+            meal(&p, FOOD_TOWER_RARE, 4);
+            CHECK(pet_has_badge(&p, BADGE_ALL_TOWERS), "the fourth is");
+            CHECK(pet_towers_total(&p) == 4 && p.farm.tower_tier == 0, "four towers eaten is no tier yet");
+            CHECK(pet_tower_tier_for(99) == 0 && pet_tower_tier_for(100) == 1 && pet_tower_tier_for(999) == 1 &&
+                  pet_tower_tier_for(1000) == 2 && pet_tower_tier_for(5000) == 3 && pet_tower_goal(2) == 1000,
+                  "the tiers are at 100, 1,000 and 5,000 towers");
+            pet_scan_t quiet = {0};
+            p.tasted[FOOD_TOWER_FAR] += 95;
+            CHECK(!(pet_scan(&p, &quiet, NULL) & PET_EV_TOWERS), "99 towers is no badge");
+            p.tasted[FOOD_TOWER_FAR]++;
+            CHECK((pet_scan(&p, &quiet, NULL) & PET_EV_TOWERS) && p.farm.tower_tier == 1, "the hundredth is bronze");
+            CHECK(!(pet_scan(&p, &quiet, NULL) & PET_EV_TOWERS), "and not again on the next scan");
+            {
+                static pet_t r;
+                r = p;
+                r.stage = STAGE_ADULT;
+                r.form = FORM_ROAMER;
+                r.retire_ready = true;
+                CHECK(pet_retire(&r, 5) && r.farm.towers == 100 && pet_towers_total(&r) == 100 &&
+                      r.farm.tower_tier == 1 && r.tasted[FOOD_TOWER_FAR] == 0,
+                      "a retired pet's towers stay counted, and the egg starts from none");
+                r.farm.towers = 999;
+                pet_feed(&r, FOOD_TOWER_FAR, 1);
+                CHECK((pet_scan(&r, &quiet, NULL) & PET_EV_TOWERS) && r.farm.tower_tier == 2,
+                      "the next pet's towers count with them: silver");
+            }
+
+            /* It all comes through a save. */
+            static uint8_t tb[PET_SAVE_MAX];
+            static pet_t back;
+            size_t tn = pet_save(&p, tb, sizeof(tb));
+            CHECK(tn > 0 && pet_load(&back, NULL, tb, tn, p.now) &&
+                  back.tasted[FOOD_TOWER_IN_USE] == 1 && back.points[FOOD_TOWER_IN_USE] == p.points[FOOD_TOWER_IN_USE] &&
+                  back.today.group_pts[GROUP_TOWERS] == p.today.group_pts[GROUP_TOWERS] &&
+                  back.craving == p.craving, "towers eaten are saved and loaded");
+            CHECK(back.farm.tower_tier == 1 && back.farm.towers == p.farm.towers &&
+                  pet_has_badge(&back, BADGE_ALL_TOWERS), "and so are the tower badges");
+        }
 
         for (int i = 0; i < 40; i++) {
             pet_feed(&p, FOOD_BLE_UNKNOWN, 0.5f);

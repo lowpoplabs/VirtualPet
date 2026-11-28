@@ -45,7 +45,7 @@ int pet_farm_icon(pet_form_t form, pet_icon_part_t *parts, int max)
         [FORM_NONE] = 0x8CF2B0,     [FORM_GRAZER] = 0xC6E68C,    [FORM_HUNTER] = 0xA9BEF7,
         [FORM_HOMEBODY] = 0xBF7436, [FORM_ROAMER] = 0xFFC857,    [FORM_SCAVENGER] = 0xE8674C,
         [FORM_SINGER] = 0xC79BF2,   [FORM_RACER] = 0xF48FB1,     [FORM_GLOWBUG] = 0xA9A2FF,
-        [FORM_PRISM] = 0xFF9CB8,
+        [FORM_PRISM] = 0xFF9CB8,    [FORM_LOOKOUT] = 0xF4D98C,
     };
     icon_t icon = {parts, parts ? max : 0, 0};
     icon_t *i = &icon;
@@ -103,10 +103,22 @@ int pet_farm_icon(pet_form_t form, pet_icon_part_t *parts, int max)
         dot(i, 12, 12, 0x7BE38F, 45, 28);
         dot(i, 12, 12, 0x7DB8F2, 42, 38);
         break;
+    case FORM_LOOKOUT:      /* two little horns, and patches */
+        slab(i, 5, 14, 0xB06A2C, 18, 7);
+        slab(i, 5, 14, 0xB06A2C, 33, 7);
+        dot(i, 9, 9, 0xFFE27A, 16, 1);
+        dot(i, 9, 9, 0xFFE27A, 31, 1);
+        break;
     default:
         break;
     }
     dot(i, body_w, 36, c, body_x, 18);
+    if (form == FORM_LOOKOUT) {
+        dot(i, 8, 5, 0xB06A2C, 24, 20);
+        dot(i, 6, 7, 0xB06A2C, 40, 26);
+        dot(i, 6, 8, 0xB06A2C, 10, 34);
+        dot(i, 8, 6, 0xB06A2C, 36, 44);
+    }
     if (form == FORM_HOMEBODY) {
         slab(i, 26, 9, 0xE9AE6A, 15, 15);
         dot(i, 20, 11, 0xF3D9B4, 18, 41);

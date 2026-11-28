@@ -9,7 +9,16 @@
 #include "pet_core.h"
 
 #define PET_SAVE_MAGIC   0x54455056u   /* "VPET" */
-#define PET_SAVE_VERSION 11
+#define PET_SAVE_VERSION 12
+/*
+ * Version 11 knew no towers: fifteen foods and six food groups, where
+ * "none" was the number after the last. It is still read, and so is every
+ * parcel a build of that day wrote (sim/kept_0418.h). What tells such a
+ * save is the count of foods at its head, which is there for this.
+ */
+#define PET_SAVE_VERSION_NO_TOWERS 11
+#define FOODS_BEFORE_TOWERS  15
+#define GROUPS_BEFORE_TOWERS 6
 /* Version 10 had no distance badges, or the retired pets' distance. It is still read. */
 #define PET_SAVE_VERSION_NO_DISTANCE_BADGES 10
 /* Version 9 kept no distances. It is still read: a pet that has gone nowhere yet. */
@@ -81,15 +90,20 @@ static void put_day(cursor_t *c, const pet_day_t *d)
     put(c, &d->flags, 1);
 }
 
-static void get_day(cursor_t *c, pet_day_t *d)
+/* foods and groups: how many the build that wrote it knew. */
+static void get_day(cursor_t *c, pet_day_t *d, uint32_t foods, int groups)
 {
+    memset(d, 0, sizeof(*d));
     d->day = get_u32(c);
     get(c, &d->foods, 2);
     get(c, &d->meals, 2);
-    for (int g = 0; g < GROUP_COUNT; g++) {
+    for (int g = 0; g < groups; g++) {
         get(c, &d->group_pts[g], 2);
     }
     get(c, &d->best, 1);
+    if (d->best >= foods) {
+        d->best = FOOD_TYPE_COUNT;      /* "none" was the number after its last food */
+    }
     get(c, &d->types, 1);
     get(c, &d->new_foods, 1);
     get(c, &d->flags, 1);
@@ -204,7 +218,7 @@ static uint32_t resident_id(const pet_resident_t *r)
     return pet_make_id(h, r->meals ^ (uint32_t)r->days << 16);
 }
 
-static bool get_farm(cursor_t *c, pet_t *pet, uint32_t version)
+static bool get_farm(cursor_t *c, pet_t *pet, uint32_t version, bool no_towers)
 {
     pet_farm_t *f = &pet->farm;
     uint32_t generation = get_u32(c), moved_on = get_u32(c), forms = get_u32(c);
@@ -228,6 +242,9 @@ static bool get_farm(cursor_t *c, pet_t *pet, uint32_t version)
         r->retired_day = get_u32(c);
         r->meals = get_u32(c);
         r->id = version > PET_SAVE_VERSION_NO_PASTURES ? get_u32(c) : resident_id(r);
+        if (no_towers && r->favourite >= GROUPS_BEFORE_TOWERS) {
+            r->favourite = r->favourite == GROUPS_BEFORE_TOWERS ? GROUP_COUNT : UINT8_MAX;  /* it never ate */
+        }
         if (r->form >= FORM_COUNT || r->traits >= (1u << TRAIT_COUNT) || r->favourite > GROUP_COUNT) {
             return false;
         }
@@ -316,6 +333,8 @@ size_t pet_save(const pet_t *pet, uint8_t *buf, size_t cap)
     put_u32(&c, pet->farm.walked_m);
     put(&c, &pet->farm.ride_tier, 1);
     put(&c, &pet->farm.walk_tier, 1);
+    put_u32(&c, pet->farm.towers);
+    put(&c, &pet->farm.tower_tier, 1);
     if (!c.ok) {
         return 0;
     }
@@ -345,7 +364,8 @@ bool pet_load(pet_t *pet, const pet_tuning_t *tune, const uint8_t *buf, size_t l
         return false;
     }
     uint32_t version = get_u32(&c);
-    if ((version != PET_SAVE_VERSION && version != PET_SAVE_VERSION_NO_DISTANCE_BADGES &&
+    if ((version != PET_SAVE_VERSION && version != PET_SAVE_VERSION_NO_TOWERS &&
+         version != PET_SAVE_VERSION_NO_DISTANCE_BADGES &&
          version != PET_SAVE_VERSION_NO_DISTANCE &&
          version != PET_SAVE_VERSION_NO_PASTURES &&
          version != PET_SAVE_VERSION_NO_FAVOURITE &&
@@ -354,8 +374,14 @@ bool pet_load(pet_t *pet, const pet_tuning_t *tune, const uint8_t *buf, size_t l
          version != PET_SAVE_VERSION_CHAIN_BITS &&
          version != PET_SAVE_VERSION_NO_PLACES &&
          version != PET_SAVE_VERSION_NO_DAYS &&
-         version != PET_SAVE_VERSION_NO_GROWTH) ||
-        get_u32(&c) != FOOD_TYPE_COUNT) {
+         version != PET_SAVE_VERSION_NO_GROWTH)) {
+        return false;
+    }
+    /* Foods and groups are only ever added at the end, so an older save has the first of each. */
+    const uint32_t foods = get_u32(&c);
+    const bool no_towers = foods == FOODS_BEFORE_TOWERS;
+    const int groups = no_towers ? GROUPS_BEFORE_TOWERS : GROUP_COUNT;
+    if (foods != FOOD_TYPE_COUNT && !no_towers) {
         return false;
     }
 
@@ -377,7 +403,7 @@ bool pet_load(pet_t *pet, const pet_tuning_t *tune, const uint8_t *buf, size_t l
     p.next_craving = get_u32(&c);
     p.empty_since = get_u32(&c);
     p.is_static = get_u32(&c) != 0;
-    for (int i = 0; i < FOOD_TYPE_COUNT; i++) {
+    for (uint32_t i = 0; i < foods; i++) {
         uint32_t eaten = get_u32(&c);
         p.eaten_today[i] = eaten > UINT16_MAX ? UINT16_MAX : (uint16_t)eaten;
         p.tasted[i] = get_u32(&c);
@@ -397,11 +423,11 @@ bool pet_load(pet_t *pet, const pet_tuning_t *tune, const uint8_t *buf, size_t l
         p.retire_ready = get_u32(&c) != 0;
     }
     if (version >= PET_SAVE_VERSION_NO_PLACES) {
-        get_day(&c, &p.today);
+        get_day(&c, &p.today, foods, groups);
         p.today_best_value = get_f32(&c);
         p.rare_today = (uint8_t)get_u32(&c);
         for (int i = 0; i < PET_HISTORY_DAYS; i++) {
-            get_day(&c, &p.history[i]);
+            get_day(&c, &p.history[i], foods, groups);
         }
         get(&c, p.name, PET_NAME_MAX);
         p.name[PET_NAME_MAX - 1] = 0;
@@ -421,12 +447,12 @@ bool pet_load(pet_t *pet, const pet_tuning_t *tune, const uint8_t *buf, size_t l
     /* Saved before the speed was recorded: taken to be the speed it wakes at. */
     float speed = p.tune.growth_speed > 0 ? p.tune.growth_speed : 1;
     float saved_speed = version > PET_SAVE_VERSION_NO_SPEED ? get_f32(&c) : speed;
-    if (version > PET_SAVE_VERSION_NO_FARM && !get_farm(&c, &p, version)) {
+    if (version > PET_SAVE_VERSION_NO_FARM && !get_farm(&c, &p, version, no_towers)) {
         return false;
     }
     if (version > PET_SAVE_VERSION_NO_FAVOURITE) {
         get(&c, &p.favourite, 1);
-        if (p.favourite > PET_FAVOURITE_MAX) {
+        if (p.favourite > PET_FAVOURITE_MAX && p.favourite != PET_FAVOURITE_TOWERS) {
             return false;
         }
     }
@@ -452,6 +478,13 @@ bool pet_load(pet_t *pet, const pet_tuning_t *tune, const uint8_t *buf, size_t l
                 return false;
             }
         }
+        if (version > PET_SAVE_VERSION_NO_TOWERS) {
+            p.farm.towers = get_u32(&c);
+            get(&c, &p.farm.tower_tier, 1);
+            if (p.farm.tower_tier > PLACE_TIER_MAX) {
+                return false;
+            }
+        }
         pet_distance_check(&p);     /* a pet that travelled before the badges existed has earned them */
         if (away > 1 || p.id == 0 || hops > UINT16_MAX || left_hops > UINT16_MAX ||
             !(p.places.carried_top >= 0 && p.places.carried_total >= p.places.carried_top)) {
@@ -474,8 +507,11 @@ bool pet_load(pet_t *pet, const pet_tuning_t *tune, const uint8_t *buf, size_t l
 
     /* The checksum passed, but refuse values no real pet could have. */
     if (!(p.stomach >= 0 && p.stomach <= p.tune.stomach_max) || !(p.mood >= 0 && p.mood <= 100) ||
-        craving > FOOD_TYPE_COUNT || p.rng == 0 || p.traits >= (1u << TRAIT_COUNT)) {
+        craving > foods || p.rng == 0 || p.traits >= (1u << TRAIT_COUNT)) {
         return false;
+    }
+    if (craving == foods) {
+        craving = PET_NO_CRAVING;       /* "none" was the number after its last food */
     }
     for (int i = 0; i < FOOD_TYPE_COUNT; i++) {
         if (!(p.points[i] >= 0)) {

@@ -98,7 +98,7 @@ void foodlog_food(const food_event_t *ev)
         return;
     }
     write_time();
-    fprintf(s_file, "%s,%s,%.1f,%d,", food_is_ble(ev->type) ? "ble" : "wifi",
+    fprintf(s_file, "%s,%s,%.1f,%d,", food_is_tower(ev->type) ? "tower" : (food_is_ble(ev->type) ? "ble" : "wifi"),
             food_label(ev->type), ev->value, ev->rssi);
     if (s_names) {
         write_quoted(ev->name);

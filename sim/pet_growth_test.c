@@ -248,6 +248,56 @@ int main(void)
         CHECK(raise(narrow, 6, 12, NULL) != FORM_PRISM, "six foods is too narrow for Prism");
     }
 
+    /* ---- Lookout ---- */
+    {
+        /* A juvenile with a diet written straight in, so the shares are exact. */
+        pet_t p;
+        pet_init(&p, NULL, T0, 7);
+        p.stage = STAGE_JUVENILE;
+        p.form = FORM_GRAZER;
+        p.points[FOOD_WIFI_SECURED] = 60;
+        p.points[FOOD_TOWER_FAR] = 40;
+        CHECK(pet_form_leaning(&p) == FORM_LOOKOUT, "towers for four tenths of the diet: Lookout");
+        p.form = FORM_HUNTER;
+        CHECK(pet_form_leaning(&p) == FORM_LOOKOUT, "from a Hunter as from a Grazer");
+        p.points[FOOD_WIFI_SECURED] = 80;
+        p.points[FOOD_TOWER_FAR] = 20;
+        CHECK(pet_form_leaning(&p) != FORM_LOOKOUT, "two tenths is not enough");
+        p.favourite = PET_FAVOURITE_TOWERS;
+        CHECK(pet_form_leaning(&p) == FORM_LOOKOUT, "unless towers are its favourite");
+        p.favourite = 0;
+        p.points[FOOD_TOWER_FAR] = 0;
+        p.favourite = PET_FAVOURITE_TOWERS;
+        CHECK(pet_form_leaning(&p) != FORM_LOOKOUT, "a favourite it never ate does nothing");
+
+        /* A Prism's diet with towers on top is still a Prism. */
+        pet_t q;
+        pet_init(&q, NULL, T0, 8);
+        q.stage = STAGE_JUVENILE;
+        q.form = FORM_GRAZER;
+        const food_type_t spread[] = {
+            FOOD_WIFI_SECURED, FOOD_WIFI_PRINTER, FOOD_WIFI_OPEN, FOOD_WIFI_HOTSPOT, FOOD_BLE_SPEAKER,
+            FOOD_BLE_EARBUDS,  FOOD_BLE_CAR,      FOOD_BLE_PHONE, FOOD_BLE_WATCH,    FOOD_BLE_TRACKER,
+            FOOD_BLE_TV,       FOOD_BLE_UNKNOWN,
+        };
+        for (int i = 0; i < 12; i++) {
+            q.points[spread[i]] = 10;
+            q.tasted[spread[i]] = 1;
+        }
+        q.points[FOOD_TOWER_IN_USE] = 100;
+        CHECK(pet_form_leaning(&q) == FORM_PRISM, "balanced and tower-fed at once: Prism comes first");
+        q.points[FOOD_WIFI_SECURED] = 60;
+        CHECK(pet_form_leaning(&q) == FORM_LOOKOUT, "and without the balance, Lookout");
+
+        /* The favourite is offered only where towers are heard, or to a pet that has eaten one. */
+        pet_t w;
+        pet_init(&w, NULL, T0, 9);
+        CHECK(!pet_favourite_ok(&w, PET_FAVOURITE_TOWERS) && !pet_favourite_ok(&w, PET_FAVOURITE_MAX + 1) &&
+              pet_favourite_ok(&w, PET_FAVOURITE_MAX), "a watch's pet cannot favour towers");
+        meal(&w, FOOD_TOWER_CITY, 1);
+        CHECK(pet_favourite_ok(&w, PET_FAVOURITE_TOWERS), "until it has eaten one on a phone");
+    }
+
     /* ---- Speed setting: a whole life in an hour ---- */
     {
         pet_tuning_t fast = pet_tuning_default();

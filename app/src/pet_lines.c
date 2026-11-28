@@ -48,11 +48,12 @@ static int badges_earned(const pet_t *pet)
     for (int k = 0; k < PLACE_KIND_COUNT; k++) {
         n += pet->places.kind[k].count > 0;
     }
-    return n + (pet->places.offgrid_tier > 0) + (pet->farm.walk_tier > 0) + (pet->farm.ride_tier > 0);
+    return n + (pet->places.offgrid_tier > 0) + (pet->farm.walk_tier > 0) + (pet->farm.ride_tier > 0) +
+           (pet->farm.tower_tier > 0);
 }
 
-/* The plain badges, a place badge for each kind, off the grid, and the two for distance. */
-#define BADGES_IN_ALL (BADGE_COUNT + PLACE_KIND_COUNT + 1 + 2)
+/* The plain badges, a place badge for each kind, off the grid, the two for distance, and towers eaten. */
+#define BADGES_IN_ALL PET_BADGES_IN_ALL
 
 static void stage_text(const pet_t *pet, char *buf, size_t cap)
 {
@@ -98,7 +99,10 @@ static void missing_text(const pet_t *pet, char *buf, size_t cap)
             week[g] += d->group_pts[g];
         }
     }
-    for (int g = 0; g < GROUP_OTHER; g++) {
+    for (int g = 0; g < GROUP_COUNT; g++) {
+        if (g == GROUP_OTHER || (g == GROUP_TOWERS && !pet_hears_towers())) {
+            continue;       /* odds and ends are not missed, nor towers where none can be heard */
+        }
         if (week[g] == 0) {
             add(buf, cap, "%s%s", buf[0] ? ", " : "none this week: ", pet_group_name((pet_group_t)g));
         }
@@ -195,7 +199,8 @@ bool pet_app_line(pet_line_t which, char *buf, size_t cap)
             "none", "networks", "hotspots", "music", "cars", "phones",
         };
         uint8_t f = pet->favourite;
-        snprintf(buf, cap, "Favourite: %s", SHORT[f <= PET_FAVOURITE_MAX ? f : 0]);
+        snprintf(buf, cap, "Favourite: %s",
+                 f == PET_FAVOURITE_TOWERS ? "towers" : SHORT[f <= PET_FAVOURITE_MAX ? f : 0]);
         break;
     }
     case PET_LINE_HERE: {
@@ -217,10 +222,7 @@ bool pet_app_line(pet_line_t which, char *buf, size_t cap)
         notice = pet_can_retire(pet);
         break;
     case PET_LINE_TILE_DEX:
-        for (int i = 0; i < FOOD_TYPE_COUNT; i++) {
-            n += pet->tasted[i] > 0;
-        }
-        snprintf(buf, cap, "%d of %d tasted", n, FOOD_TYPE_COUNT);
+        snprintf(buf, cap, "%d of %d tasted", pet_dex_tasted(pet), pet_dex_size(pet));
         break;
     case PET_LINE_TILE_BADGES:
         snprintf(buf, cap, "%d of %d earned", badges_earned(pet), BADGES_IN_ALL);
