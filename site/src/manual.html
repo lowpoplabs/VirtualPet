@@ -287,7 +287,7 @@
       <h3>A visit</h3>
       <ol class="steps">
         <li>On the watch, tap "Visit". The watch says it is waiting for the phone.</li>
-        <li>On the phone, tap "Call the other device". If it asks, choose the visit.</li>
+        <li>On the phone, tap "Call the other device". If it asks, choose "Visit".</li>
         <li>The phone asks to pair, and the watch shows a six-digit code. Type it on the
         phone.</li>
         <li>Both say that the farm and badges now match.</li>
@@ -295,8 +295,10 @@
       <h3>From the watch to the phone</h3>
       <ol class="steps">
         <li>On the watch, hold "Hold to send" until it fills. The watch says it is waiting.</li>
-        <li>On the phone, tap "Call the other device". If the phone holds an unhatched egg it
-        asks what to do: choose to receive, not to send.</li>
+        <li>On the phone, tap "Call the other device". A phone with an empty pasture asks
+        nothing more. One that holds an unhatched egg asks what to do: choose "Visit, or
+        receive a pet". A phone with a hatched pet cannot take another: move or retire that
+        one first.</li>
         <li>Type the watch's code on the phone.</li>
         <li>The pet arrives on the phone, and the watch shows an empty pasture.</li>
       </ol>
@@ -468,13 +470,15 @@ best = Oh, {food}! Lovely.</code></pre>
         turned on and Android's permissions are given. While it listens, a notification
         stays up. The More tab says in a line whether it is listening.</li>
         <li><strong>In the background.</strong> It listens with the screen off and the app
-        closed: for Bluetooth all the time, and for Wi-Fi about every half minute. The pace
+        closed: for Bluetooth all the time, and for Wi-Fi and phone towers about every half
+        minute. The pace
         does not change with the battery or with being carried, so the table under Feeding
         is the watch's alone.</li>
         <li><strong>More Wi-Fi.</strong> A phone also hears networks on 5 and 6 GHz, which
         the watch cannot, so a phone's pet may eat more Wi-Fi than a watch's.</li>
         <li><strong>After the phone restarts.</strong> The pet starts listening again by
-        itself, but Android lets it hear Bluetooth only until you open the app. "Keep
+        itself, but Android lets it hear Bluetooth only, with no Wi-Fi and no towers, until
+        you open the app. "Keep
         hearing Wi-Fi after a restart", in Phone settings, removes that limit by asking for
         Location "Allow all the time". No position is read either way.</li>
       </ul>
@@ -496,6 +500,9 @@ best = Oh, {food}! Lovely.</code></pre>
         missing.</li>
         <li><strong>A Prism</strong> and the food-dex badges are judged without towers, so
         they are the same on a watch and a phone.</li>
+        <li><strong>What towers need.</strong> The Location permission, as Wi-Fi does, and
+        the phone's own Location switch turned on. A phone with no SIM still hears
+        towers.</li>
       </ul>
       <h3>Settings</h3>
       <p>The pet's settings are on the More tab. The phone looks after its own screen and
@@ -514,8 +521,9 @@ best = Oh, {food}! Lovely.</code></pre>
       eating, look there first.</p>
       <table>
         <tr><th>The line says</th><th>What it means</th><th>What to do</th></tr>
+        <tr><td>"Listening for Bluetooth, Wi-Fi and phone towers."</td><td>All is well</td><td>Nothing</td></tr>
         <tr><td>"Not listening"</td><td>Listening is turned off, or a permission is missing. The pet hears nothing</td><td>On the More tab, open Phone settings, turn listening on, and give each permission it asks for</td></tr>
-        <tr><td>"Listening for Bluetooth only"</td><td>The phone has restarted and the app has not been opened since. The pet hears no Wi-Fi</td><td>Nothing more: opening the app has brought Wi-Fi back. To stop it happening, see "After the phone restarts" above</td></tr>
+        <tr><td>"Listening for Bluetooth only"</td><td>The phone has restarted and the app has not been opened since. The pet hears no Wi-Fi and no towers</td><td>Nothing more: opening the app has brought both back. To stop it happening, see "After the phone restarts" above</td></tr>
       </table>
       <h3>Updating and removing the app</h3>
       <ul class="plain">
