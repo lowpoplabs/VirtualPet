@@ -251,7 +251,10 @@ bool board_card_lend(void)
         err = tinyusb_driver_install(&usb);
     }
     if (err != ESP_OK) {
-        ESP_LOGW("board", "card not lent: %s", esp_err_to_name(err));
+        /* The drive needs whole blocks of internal RAM, so what there was of it is said too. */
+        ESP_LOGW("board", "card not lent: %s (internal RAM %u KB free, largest block %u KB)", esp_err_to_name(err),
+                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                 (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) / 1024));
         tinyusb_msc_storage_deinit();
         sdmmc_host_deinit();
         bsp_sdcard_mount();

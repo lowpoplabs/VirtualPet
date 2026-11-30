@@ -4,6 +4,22 @@ All notable changes to Baandwidth Farms (a virtual pet that eats the Wi-Fi and B
 hears nearby, by LowPopLabs). The version is the firmware's, in `firmware/version.txt`; the
 simulator, the site and the release zip carry the same number.
 
+## 0.4.20 - 2026-11-30
+
+### Fixed
+- **Card "computer" works again.** Since 0.4.17 the watch refused to lend its memory card
+  to a computer: the setting went straight back to "pet" and no drive appeared. The
+  Settings page itself was using the memory the drive needs. The screen's buttons and
+  pages are now kept in the watch's large external memory, which leaves about 25 KB more
+  internal memory free at all times.
+
+### For developers
+- `firmware/main/lvmem.c` gives LVGL its memory from external RAM
+  (`CONFIG_LV_USE_CUSTOM_MALLOC`). An existing `sdkconfig.watch` keeps the old choice:
+  delete it, or set that option by hand, before building.
+- When the card cannot be lent, the warning on the serial port now says how much
+  internal RAM was free and the largest block of it.
+
 ## 0.4.19 - 2026-11-28
 
 Phone towers become food, for a pet on a device that hears them. The watch hears none,
