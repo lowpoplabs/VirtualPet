@@ -403,8 +403,8 @@ Build stages 1 to 6 are in place: board bring-up, sensing, the pet core
 growth (egg, hatchling, juvenile, adult forms), the screens (diet,
 journal, recent finds, food-dex, badges, pet card, settings) and places
 (habitats, place badges, off the grid). Battery,
-carry and desk modes from stage 7 are in too. The square board has never
-been flashed.
+carry and desk modes from stage 7 are in too. The square board
+starts and feeds, but has had little use.
 
 Life speed sets how long a whole life takes: about 12 weeks on "slow"
 (the built-in pace), 6 on "medium" and 3 on "fast". It scales the days
@@ -548,8 +548,11 @@ the licence.
 
 - **Watch:** Waveshare ESP32-S3-Touch-AMOLED-2.06. This is what releases are
   built for and tested on.
-- **Square board:** Waveshare ESP32-S3-Touch-AMOLED-2.16. The firmware builds
-  for it and has never been flashed; build it yourself.
+- **Square board:** Waveshare ESP32-S3-Touch-AMOLED-2.16. Releases and
+  the browser installer do not include it, and the watch's firmware only
+  restarts over and over on it: build and flash it with
+  `firmware\build.ps1 -Board square -Flash -Port COM5`. It starts and
+  feeds; running on battery has not been tried.
 - **To build:** ESP-IDF 5.5. The simulator needs Windows and Visual Studio
   Build Tools.
 

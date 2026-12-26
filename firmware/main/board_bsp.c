@@ -3,8 +3,9 @@
  *
  * The 2.06 and 2.16 packages expose the same bsp_* calls (display, touch,
  * card, audio, I2C), so one file serves both; which package is linked is
- * decided in idf_component.yml. Their LVGL glue differs underneath
- * (esp_lvgl_port vs esp_lvgl_adapter), so only bsp_* calls are used here.
+ * decided in idf_component.yml. Their LVGL glue differs underneath: the
+ * watch uses esp_lvgl_port, the square board esp_lvgl_adapter. So starting
+ * the display, reading touch and locking LVGL are written once for each.
  */
 #include "board.h"
 
@@ -12,6 +13,7 @@
 #include <stdlib.h>
 
 #include "bsp/esp-bsp.h"
+#include "bsp/touch.h"
 #include "driver/gpio.h"
 #include "driver/i2s_std.h"
 #include "esp_codec_dev.h"
@@ -21,7 +23,9 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_lcd_touch.h"
+#if CONFIG_PET_BOARD_WATCH_206
 #include "esp_lvgl_port.h"
+#endif
 #include "sdmmc_cmd.h"
 #include "sdkconfig.h"
 
@@ -63,18 +67,17 @@ const char *board_name(void)
 
 static int s_brightness = 100;
 
+/* LVGL's clock, read when asked. */
+static uint32_t lvgl_tick_cb(void)
+{
+    return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
 #if CONFIG_PET_BOARD_WATCH_206
 static void strip_sent_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
     bsp_display_brightness_set(s_brightness);
-}
-#endif
-
-/* LVGL's clock, read when asked. */
-static uint32_t lvgl_tick_cb(void)
-{
-    return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
 void board_touch_poll(void)
@@ -145,7 +148,6 @@ esp_err_t board_display_start(void)
         touch_be_forgiving();
         bsp_display_unlock();
     }
-#if CONFIG_PET_BOARD_WATCH_206
     uint32_t bytes = (uint32_t)BSP_LCD_H_RES * DRAW_STRIP_LINES * 2;
     void *buf = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
     if (buf && bsp_display_lock(1000)) {
@@ -156,7 +158,6 @@ esp_err_t board_display_start(void)
         free(buf);
         return ESP_ERR_NO_MEM;
     }
-#endif
     return ESP_OK;
 }
 
@@ -169,6 +170,100 @@ void board_lvgl_unlock(void)
 {
     bsp_display_unlock();
 }
+
+#else /* the square board */
+
+static lv_indev_t *s_touch;
+
+void board_touch_poll(void)
+{
+    if (s_touch) {
+        esp_lv_adapter_touch_notify_interrupt(s_touch);
+    }
+}
+
+/* The panel only takes areas that start on an even pixel and end on an odd one. */
+static void round_area_cb(lv_event_t *e)
+{
+    lv_area_t *a = lv_event_get_param(e);
+    a->x1 &= ~1;
+    a->y1 &= ~1;
+    a->x2 |= 1;
+    a->y2 |= 1;
+}
+
+/*
+ * What the package's bsp_display_start does, with two differences: strips
+ * are drawn in one internal buffer rather than two in PSRAM (see above;
+ * this library does wait for a strip to leave before reusing its buffer),
+ * and a touch chip that does not answer costs touch, not the whole pet.
+ */
+esp_err_t board_display_start(void)
+{
+    esp_lv_adapter_config_t lv = ESP_LV_ADAPTER_DEFAULT_CONFIG();
+    /* LVGL reads the clock itself, so the library's own tick need hardly fire. */
+    lv.tick_period_ms = 1000;
+    esp_err_t err = esp_lv_adapter_init(&lv);
+    if (err != ESP_OK) {
+        return err;
+    }
+    lv_tick_set_cb(lvgl_tick_cb);
+
+    esp_lcd_panel_handle_t panel = NULL;
+    esp_lcd_panel_io_handle_t io = NULL;
+    const bsp_display_config_t bus = {.max_transfer_sz = BSP_LCD_H_RES * DRAW_STRIP_LINES * 2};
+    err = bsp_display_new(&bus, &panel, &io);
+    if (err != ESP_OK) {
+        return err;
+    }
+    const esp_lv_adapter_display_config_t screen = {
+        .panel = panel,
+        .panel_io = io,
+        .profile = {
+            .interface = ESP_LV_ADAPTER_PANEL_IF_OTHER,
+            .rotation = ESP_LV_ADAPTER_ROTATE_0,
+            .hor_res = BSP_LCD_H_RES,
+            .ver_res = BSP_LCD_V_RES,
+            .buffer_height = DRAW_STRIP_LINES,
+            .use_psram = false,
+            .require_double_buffer = false,
+        },
+        .tear_avoid_mode = ESP_LV_ADAPTER_TEAR_AVOID_MODE_NONE,
+    };
+    lv_display_t *disp = esp_lv_adapter_register_display(&screen);
+    if (!disp) {
+        return ESP_ERR_NO_MEM;
+    }
+    lv_display_add_event_cb(disp, round_area_cb, LV_EVENT_INVALIDATE_AREA, NULL);
+
+    /* How the touch panel is turned against the screen, from the package. */
+    const bsp_display_cfg_t turned = {.touch_flags = {.swap_xy = 1, .mirror_x = 0, .mirror_y = 1}};
+    esp_lcd_touch_handle_t touch = NULL;
+    err = bsp_touch_new(&turned, &touch);
+    if (err == ESP_OK) {
+        const esp_lv_adapter_touch_config_t cfg = ESP_LV_ADAPTER_TOUCH_DEFAULT_CONFIG(disp, touch);
+        s_touch = esp_lv_adapter_register_touch(&cfg);
+    }
+    ESP_LOGI("board", "touch      %s", s_touch ? "ok" : "FAILED: the screen will not feel fingers");
+
+    bsp_display_brightness_set(s_brightness);
+    return esp_lv_adapter_start();
+}
+
+/*
+ * Not bsp_display_lock: in this package it hands back the library's error
+ * code as a bool, so taking the lock reads as false and failing as true.
+ */
+bool board_lvgl_lock(uint32_t timeout_ms)
+{
+    return esp_lv_adapter_lock((int32_t)timeout_ms) == ESP_OK;
+}
+
+void board_lvgl_unlock(void)
+{
+    esp_lv_adapter_unlock();
+}
+#endif
 
 esp_err_t board_set_brightness(int percent)
 {
@@ -374,7 +469,6 @@ bool board_button_down(void)
     return false;
 }
 
-#if CONFIG_PET_BOARD_WATCH_206
 /*
  * The speaker, set up here rather than by the board package. The package
  * opens a microphone channel alongside it and leaves that running for good,
@@ -432,9 +526,6 @@ static esp_codec_dev_handle_t speaker_init(void)
         .dev_type = ESP_CODEC_DEV_TYPE_OUT, .codec_if = codec, .data_if = data_if};
     return esp_codec_dev_new(&dev);
 }
-#else
-#define speaker_init bsp_audio_codec_speaker_init
-#endif
 
 esp_err_t board_play(const pet_sound_t *sound)
 {
