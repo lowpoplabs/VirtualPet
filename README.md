@@ -556,8 +556,8 @@ this file, the changelog and the licence.
   built for and tested on.
 - **Square board:** Waveshare ESP32-S3-Touch-AMOLED-2.16. Its firmware
   has its own Install button; the watch's only restarts over and over on it.
-  It starts, feeds and answers to touch; running on battery has not been
-  tried.
+  It starts, feeds, answers to touch and runs on battery, but has had less
+  use than the watch.
 - **To build:** ESP-IDF 5.5. The simulator needs Windows and Visual Studio
   Build Tools.
 

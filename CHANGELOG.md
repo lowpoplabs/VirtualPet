@@ -4,6 +4,14 @@ All notable changes to Baandwidth Farms (a virtual pet that eats the Wi-Fi and B
 hears nearby, by LowPopLabs). The version is the firmware's, in `firmware/version.txt`; the
 simulator, the site and the release zip carry the same number.
 
+## 0.4.22 - 2026-12-26
+
+Wording only. Nothing changes in how the pet behaves.
+
+### Changed
+- The 2.16" square board has now been run on battery, and it works. The web page and the
+  README said it had not been tried.
+
 ## 0.4.21 - 2026-12-26
 
 The 2.16" square board (Waveshare ESP32-S3-Touch-AMOLED-2.16) can now be installed from the
