@@ -4,6 +4,27 @@ All notable changes to Baandwidth Farms (a virtual pet that eats the Wi-Fi and B
 hears nearby, by LowPopLabs). The version is the firmware's, in `firmware/version.txt`; the
 simulator, the site and the release zip carry the same number.
 
+## 0.4.21 - 2026-12-26
+
+The 2.16" square board (Waveshare ESP32-S3-Touch-AMOLED-2.16) can now be installed from the
+web page. Nothing changes in how the pet behaves on the watch.
+
+### Added
+- **An Install button for the 2.16" board,** next to the one for the 2.06" watch. The two
+  boards use the same chip, so the page cannot tell them apart: pick the one you have. If
+  the screen stays dark after an install, try the other button.
+- The release zip carries the firmware for both boards, and `INSTALL.txt` covers both.
+
+### Fixed
+- **The square board starts.** Its screen and touch are now set up with the board's own
+  display library. Running on battery has not been tried on this board.
+
+### For developers
+- The library versions for each board are pinned in `firmware/main/idf_component.yml`, so
+  building for one board no longer changes the libraries the other is built with.
+- `package.py` needs both boards built at the version in `firmware/version.txt`, and
+  refuses a build that is missing, out of date or for the wrong board.
+
 ## 0.4.20 - 2026-11-30
 
 ### Fixed

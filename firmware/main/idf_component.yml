@@ -6,18 +6,63 @@ dependencies:
     version: "9.5.0"
     public: true
 
+  # Every library that ends up in the firmware is held at the exact version it
+  # was tried with. The two boards share managed_components, and switching
+  # from one to the other makes the component manager choose versions afresh,
+  # so a loose version would change the firmware unasked. board_bsp.c also
+  # leans on private details of esp_lvgl_port: try touch on the watch before
+  # raising that one.
+
   # Exactly one board support package is pulled in, chosen by Kconfig.
-  # Both expose the same bsp_* calls, which is all board_bsp.c uses.
+  # Both expose the same bsp_* calls. The rest are what each brings with it.
   waveshare/esp32_s3_touch_amoled_2_06:
-    version: "^2.0.0"
+    version: "==2.0.1"
+    rules:
+      - if: "$CONFIG{PET_BOARD_WATCH_206} == True"
+  espressif/esp_lvgl_port:
+    version: "==2.9.2"
+    rules:
+      - if: "$CONFIG{PET_BOARD_WATCH_206} == True"
+  waveshare/esp_lcd_sh8601:
+    version: "==2.0.0"
+    rules:
+      - if: "$CONFIG{PET_BOARD_WATCH_206} == True"
+  espressif/esp_lcd_touch_ft5x06:
+    version: "==1.1.1"
+    rules:
+      - if: "$CONFIG{PET_BOARD_WATCH_206} == True"
+  espressif/esp_lcd_touch_cst816s:
+    version: "==1.1.2"
     rules:
       - if: "$CONFIG{PET_BOARD_WATCH_206} == True"
 
   waveshare/esp32_s3_touch_amoled_2_16:
-    version: "^2.0.1"
+    version: "==2.0.2"
+    rules:
+      - if: "$CONFIG{PET_BOARD_SQUARE_216} == True"
+  espressif/esp_lvgl_adapter:
+    version: "==0.8.0~1"
+    rules:
+      - if: "$CONFIG{PET_BOARD_SQUARE_216} == True"
+  espressif/esp_lcd_co5300:
+    version: "==2.2.0"
+    rules:
+      - if: "$CONFIG{PET_BOARD_SQUARE_216} == True"
+  waveshare/esp_lcd_touch_cst9217:
+    version: "==2.0.0"
     rules:
       - if: "$CONFIG{PET_BOARD_SQUARE_216} == True"
 
-  # Lends the memory card to a computer as a USB drive (see card_share.c).
+  # Used by both.
+  espressif/esp_codec_dev:
+    version: "==1.5.11"
+  espressif/esp_lcd_touch:
+    version: "==1.2.1"
+  espressif/esp_lcd_panel_io_additions:
+    version: "==1.0.1~1"
+
+  # Lends the memory card to a computer as a USB drive (board_bsp.c).
   espressif/esp_tinyusb:
-    version: "^1.7.0"
+    version: "==1.7.6~2"
+  espressif/tinyusb:
+    version: "==0.21.0~2"

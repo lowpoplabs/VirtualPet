@@ -178,6 +178,9 @@ section > .wrap > h2 { margin-bottom: 1.25rem; }
 .install-box .note { font-size: 0.9375rem; margin-top: 1rem; }
 .install-box a.button { color: var(--ink); }
 .install-box a.button:hover { background: var(--paper); color: var(--ink); }
+/* One install button for each board, side by side while there is room. */
+.boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1.8rem 2rem; }
+.boards h4 { font: 600 1.25rem/1.1 var(--display); margin: 0 0 0.5rem; }
 /* Installing has two parts, a watch and a phone, each under its own heading. */
 #install h3 { font-size: 1.5rem; margin: 1.5rem 0 0.6rem; }
 #install h3.second { margin-top: 3.5rem; scroll-margin-top: 1rem; }

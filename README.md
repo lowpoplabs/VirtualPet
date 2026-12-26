@@ -22,7 +22,9 @@ By **LowPopLabs**.
 
 ## Install
 
-For the Waveshare ESP32-S3-Touch-AMOLED-2.06 watch.
+For the Waveshare ESP32-S3-Touch-AMOLED-2.06 watch and the square
+ESP32-S3-Touch-AMOLED-2.16 board. Each has its own Install button: the page
+cannot tell them apart, and the pet will not start with the other's firmware.
 
 - **From the web site** (Chrome or Edge on a computer): open
   **<https://lowpoplabs.github.io/VirtualPet/>**, plug in the watch and press
@@ -101,7 +103,10 @@ Needs ESP-IDF 5.5 (installed with the Espressif Installation Manager).
 
 Each board has its own build folder (`build-watch`, `build-square`) and
 sdkconfig. Display, touch, card and audio come from Waveshare's board support
-packages, selected in `firmware/main/idf_component.yml`.
+packages, selected in `firmware/main/idf_component.yml`. The library versions
+are fixed there too: the boards share `managed_components`, which is refilled
+when you switch, and loose versions would change under you. Build one board
+at a time.
 
 ### Dev log (logs names)
 
@@ -366,8 +371,9 @@ release is published, so the site always offers the released firmware. The pages
 .\site\build.ps1 -Version 1.0
 ```
 
-The build fills in the name and version, copies the watch firmware from
-`firmware\build-watch` (build that first) and writes `manifest.json` for
+The build fills in the name and version, copies the firmware from
+`firmware\build-watch` and `firmware\build-square` (build those first) and
+writes a manifest for each, `manifest.json` and `manifest-square.json`, for
 the installer. `site\out` is then a folder of plain files that any static
 host can serve, GitHub Pages included. To look at it locally:
 `python -m http.server --directory site\out`.
@@ -534,25 +540,24 @@ Simulator extras: `--carry` (plugged in, screen sleeps when idle),
 ## Packaging a release
 
 The version is `firmware/version.txt`; the firmware, the site and the zip all
-read it. Build the watch firmware, then:
+read it. Build the firmware for both boards, then:
 
 ```powershell
 python package.py        # releases\BaandwidthFarms-<version>.zip
 ```
 
-It builds the site, checks that the firmware carries that version, and zips
-the installer with the firmware, `INSTALL.txt`, this file, the changelog and
-the licence.
+It builds the site, checks that each board's firmware is for that board and
+carries that version, and zips the installer with the firmware, `INSTALL.txt`,
+this file, the changelog and the licence.
 
 ## Compatibility
 
 - **Watch:** Waveshare ESP32-S3-Touch-AMOLED-2.06. This is what releases are
   built for and tested on.
-- **Square board:** Waveshare ESP32-S3-Touch-AMOLED-2.16. Releases and
-  the browser installer do not include it, and the watch's firmware only
-  restarts over and over on it: build and flash it with
-  `firmware\build.ps1 -Board square -Flash -Port COM5`. It starts and
-  feeds; running on battery has not been tried.
+- **Square board:** Waveshare ESP32-S3-Touch-AMOLED-2.16. Its firmware
+  has its own Install button; the watch's only restarts over and over on it.
+  It starts, feeds and answers to touch; running on battery has not been
+  tried.
 - **To build:** ESP-IDF 5.5. The simulator needs Windows and Visual Studio
   Build Tools.
 

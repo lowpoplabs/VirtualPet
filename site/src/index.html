@@ -164,10 +164,11 @@
     <div>
       <h2>What you need</h2>
       <ul class="plain">
-        <li>A Waveshare ESP32-S3-Touch-AMOLED-2.06 watch. It is the only board supported so
-        far.</li>
+        <li>A Waveshare ESP32-S3-Touch-AMOLED-2.06 watch, or the square
+        ESP32-S3-Touch-AMOLED-2.16 board. The square one is new here and has only been tried
+        plugged in, not on a battery.</li>
         <li>A USB-C cable that carries data, and a computer with Chrome or Edge.</li>
-        <li>Or, with no watch at all: a phone with Android 12 or later.</li>
+        <li>Or, with neither: a phone with Android 12 or later.</li>
         <li>Optional: a microSD card, formatted FAT32, if you want to change the pet's numbers
         and name lists.</li>
       </ul>
@@ -184,28 +185,46 @@
 <section class="band" id="install">
   <div class="wrap">
     <h2>Install it</h2>
-    <h3>On a watch</h3>
+    <h3>On a watch or square board</h3>
     <p>The pet is installed from this page, straight from the browser. Nothing is installed on
     your computer.</p>
     <ol class="steps">
-      <li>Plug the watch into your computer.</li>
-      <li>Press the button below and pick the watch's port from the list. It usually has
-      "USB JTAG" or "serial" in its name.</li>
-      <li>Choose to erase the device the first time. When updating a watch that already has a
+      <li>Plug the watch or board into your computer.</li>
+      <li>Press the button for the one you have, and pick its port from the list. It usually
+      has "USB JTAG" or "serial" in its name. The page cannot tell the two apart, so check the
+      size: with the wrong one, the pet will not start.</li>
+      <li>Choose to erase the device the first time. When updating one that already has a
       pet, do not erase, or the pet and its farm go too.</li>
-      <li>Wait about a minute. The watch restarts with a new egg.</li>
+      <li>Wait about a minute. It restarts with a new egg.</li>
       <li>Swipe up, open Settings and set the clock.</li>
     </ol>
     <div class="install-box">
-      <esp-web-install-button manifest="manifest.json">
-        <button slot="activate">Install {{NAME}}</button>
-        <p slot="unsupported">This browser cannot talk to the watch. Open this page in Chrome
-        or Edge on a computer.</p>
-        <p slot="not-allowed">Installing needs a secure page. Open this site over https.</p>
-      </esp-web-install-button>
+      <div class="boards">
+        <div>
+          <h4>2.06" watch</h4>
+          <p>Waveshare ESP32-S3-Touch-AMOLED-2.06, taller than it is wide.</p>
+          <esp-web-install-button manifest="manifest.json">
+            <button slot="activate">Install on the 2.06" watch</button>
+            <p slot="unsupported">This browser cannot talk to the watch. Open this page in
+            Chrome or Edge on a computer.</p>
+            <p slot="not-allowed">Installing needs a secure page. Open this site over https.</p>
+          </esp-web-install-button>
+        </div>
+        <div>
+          <h4>2.16" square board</h4>
+          <p>Waveshare ESP32-S3-Touch-AMOLED-2.16, with a square screen.</p>
+          <esp-web-install-button manifest="manifest-square.json">
+            <button slot="activate">Install on the 2.16" board</button>
+            <p slot="unsupported">This browser cannot talk to the board. Open this page in
+            Chrome or Edge on a computer.</p>
+            <p slot="not-allowed">Installing needs a secure page. Open this site over https.</p>
+          </esp-web-install-button>
+        </div>
+      </div>
       <p class="note">Version {{VERSION}}. If no port appears, the cable may be charge-only. If
-      the port still stays missing, unplug the watch, hold its power button until the screen goes
-      dark, and plug it back in.</p>
+      the port still stays missing, unplug it, hold its power button until the screen goes
+      dark, and plug it back in. If the screen stays dark after installing, you may have picked
+      the other size: install again with the other button.</p>
     </div>
 
     <h3 id="install-android" class="second">On an Android phone</h3>
